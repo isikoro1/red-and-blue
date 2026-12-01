@@ -12,6 +12,7 @@ function replaceOnce(from, to) {
   html = html.replace(from, () => to);
 }
 if (!test) {
+  replaceOnce('SURVIVAL EXPERIMENT · 動作検証版', 'SURVIVAL EXPERIMENT');
   replaceOnce('const ALLOW_TEST_CPU = true;', 'const ALLOW_TEST_CPU = false;');
   const fixture = html.match(/const fixtureVotes = \[[^\n]*\];/);
   if (!fixture) throw new Error('Fixture records not found');
