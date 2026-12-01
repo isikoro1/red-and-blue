@@ -32,10 +32,11 @@
     try{
       await humanityRequest('session',{});
       const joined=await humanityRequest('humanity/join',playerProfile);
-      const data=await humanityRequest('humanity/result?roomId='+joined.roomId);
+      const data=await humanityRequest('humanity/result?roomId='+joined.roomId+'&attempt='+joined.attempt);
       if(Number.isInteger(data.choice))throw Error('no_unplayed_room');
-      state.room=serverHumanityRoom(data);
-      const listening=await humanityRequest('humanity/opinions?roomId='+joined.roomId);
+      if(!Number.isSafeInteger(joined.attempt)||joined.attempt<1)throw Error('invalid_attempt');
+      state.room=serverHumanityRoom(data);state.room.attempt=joined.attempt;
+      const listening=await humanityRequest('humanity/opinions?roomId='+joined.roomId+'&attempt='+joined.attempt);
       state.room.listenRemaining=Number.isInteger(listening.remaining)?listening.remaining:5;
       humanityBusy=false; // Connection is complete before the initial render.
       initializeRoom();
@@ -53,7 +54,7 @@
     state.room.counts=data.counts.slice();state.room.participantCount=data.participantCount;state.room.humanCount=data.humanCount;state.room.cpuCount=data.cpuCount;
     state.result={choice,counts:data.counts.slice(),total:data.total,alive:data.alive,survivors:data.survivors,remainingActions:0,profile:{...playerProfile},speech:'',humanVoteCount:data.humanVoteCount,cpuCount:data.cpuCount,reason:'サーバー集計による判定（人間 '+data.humanVoteCount+'票／CPU '+data.cpuCount+'票）。'};
     // Recovering an already-submitted vote must not unlock progress repeatedly.
-    const key='rb-server-result-'+data.roomId;
+    const key='rb-server-result-'+data.roomId+'-'+state.room.attempt;
     try{if(localStorage.getItem(key))state.result.recorded=true;else{recordResult();localStorage.setItem(key,'1');}}catch{}
     state.statusBadge='結果';state.statusTitle='投票完了';state.statusSpeaker=choice===2?null:'あなた / '+labels[choice]+'を選択';state.statusText=state.result.reason;
     closeModal();render();
@@ -61,7 +62,7 @@
   async function submitServerHumanity(choice,draft=''){
     if(humanityBusy||state.result)return;
     humanityBusy=true;humanityWaiting('投票を送信中');
-    try{applyServerHumanityResult(await humanityRequest('humanity/vote',{roomId:state.room.serverRoomId,choice,text:String(draft||'').trim()}));}
+    try{applyServerHumanityResult(await humanityRequest('humanity/vote',{roomId:state.room.serverRoomId,attempt:state.room.attempt,choice,text:String(draft||'').trim()}));}
     catch{humanityError('投票結果を取得できませんでした。同じ部屋への再送は重複集計されません。',()=>submitServerHumanity(choice,draft),()=>{closeModal();render();});}
     finally{humanityBusy=false;}
   }
@@ -116,7 +117,7 @@
     const status=onlineText(panel,'p','参加者の意見を聞いています…');status.setAttribute('role','status');
     const list=document.createElement('div');panel.append(list);
     try{
-      const data=await humanityRequest('humanity/listen',{roomId:room.serverRoomId});
+      const data=await humanityRequest('humanity/listen',{roomId:room.serverRoomId,attempt:room.attempt});
       if(state.room!==room)return;
       room.listenRemaining=data.remaining;
       if(state.modal?.kind!=='online-panel'||!panel.contains(list)){if(!state.result&&!state.modal)render();return;}
@@ -126,7 +127,7 @@
       for(const op of data.cpu)list.append(onlineParticipantCard(op,true));
       if(!data.opinions.length&&!data.cpu.length)onlineText(list,'p','聞ける意見はありませんでした。');
     }catch{
-      if(state.room===room){try{const info=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);room.listenRemaining=info.remaining;}catch{}}
+      if(state.room===room){try{const info=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId+'&attempt='+room.attempt);room.listenRemaining=info.remaining;}catch{}}
       if(panel.contains(list))status.textContent='意見を取得できませんでした。戻って再試行してください。';
     }finally{humanityBusy=false;if(state.room===room&&!state.result&&!state.modal)render();}
   }
