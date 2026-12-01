@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { assemble } from './assemble.mjs';
+import { writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
 
@@ -6,7 +7,7 @@ const args = process.argv.slice(2);
 if (args.some(a => a !== '--test')) throw new Error('Unknown build argument');
 const test = args.includes('--test');
 const out = test ? 'dist-test' : 'dist';
-let html = readFileSync('index.html', 'utf8');
+let html = assemble();
 function replaceOnce(from, to) {
   if (html.split(from).length !== 2) throw new Error('Expected one match: ' + from.slice(0, 100));
   html = html.replace(from, () => to);
