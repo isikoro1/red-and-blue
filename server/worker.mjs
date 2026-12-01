@@ -1,0 +1,89 @@
+import { pickHumanityRoom,humanityResult } from './matching.mjs';
+const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
+class ApiError extends Error { constructor(status,message){super(message);this.status=status;} }
+const fail=(s,m)=>{throw new ApiError(s,m);};
+const now=()=>Math.floor(Date.now()/1000);
+const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+const token=()=>crypto.randomUUID()+crypto.randomUUID();
+const choices=[0,1,2];
+const roomId=v=>{if(!Number.isSafeInteger(v)||v<1)fail(400,'invalid_room');return v;};
+async function body(req){
+ if(!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||''))fail(415,'json_required');
+ const reader=req.body?.getReader(); if(!reader)fail(400,'invalid_json');
+ let bytes=0;const chunks=[];
+ try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>4096){await reader.cancel();fail(413,'body_too_large');}chunks.push(value);}}
+ finally{reader.releaseLock();}
+ try{const buf=new Uint8Array(bytes);let offset=0;for(const c of chunks){buf.set(c,offset);offset+=c.length;}const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf));if(!v||typeof v!=='object'||Array.isArray(v))throw Error();return v;}catch{fail(400,'invalid_json');}
+}
+async function rate(db,key,limit,period=60){
+ const row=await db.prepare('INSERT INTO rate_limits(key,window,count) VALUES(?,?,1) ON CONFLICT(key,window) DO UPDATE SET count=count+1 WHERE count<? RETURNING count').bind(key,Math.floor(now()/period),limit).first();
+ if(!row)fail(429,'rate_limited');
+}
+async function player(req,db){
+ const t=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-rb_session='))?.slice(18);
+ if(!t||!/^[a-f0-9-]{72}$/.test(t))fail(401,'session_required');
+ const p=await db.prepare('SELECT id,blocked FROM players WHERE token_hash=?').bind(await hash(t)).first();
+ if(!p||p.blocked)fail(401,'session_required');return p.id;
+}
+async function membership(db,r,p){
+ if(!await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())fail(403,'not_member');
+}
+async function result(db,r,p){
+ const rows=(await db.prepare('SELECT choice,COUNT(*) AS n FROM votes WHERE room_id=? GROUP BY choice').bind(r).all()).results;
+ const counts=[0,0,0];for(const row of rows)counts[row.choice]=row.n;
+ const vote=await db.prepare('SELECT choice FROM votes WHERE room_id=? AND player_id=?').bind(r,p).first();
+ return vote?{roomId:r,counts,choice:vote.choice,...humanityResult(counts,vote.choice)}:{roomId:r,voteCount:counts.reduce((a,b)=>a+b,0)};
+}
+function profile(b){
+ const optional=(v,allowed)=>{if(v==null||v==='')return null;if(!allowed.includes(v))fail(400,'invalid_profile');return v;};
+ const portrait=b.portraitId||null;if(portrait!==null&&(typeof portrait!=='string'||!/^(young|middle|old|senior)-[mf]:[0-9]{1,2}$/.test(portrait)))fail(400,'invalid_portrait');
+ return [optional(b.age,['幼年','若年','中年','高齢','老年']),optional(b.gender,['男性','女性']),portrait];
+}
+export async function api(req,env){
+ const db=env.DB,url=new URL(req.url),path=url.pathname,method=req.method;
+ if(path==='/api/health'&&method==='GET')return json({enabled:env.ONLINE_ENABLED==='true'&&!!db});
+ if(env.ONLINE_ENABLED!=='true'||!db)fail(503,'online_disabled');
+ if(!['GET','POST'].includes(method))fail(405,'method_not_allowed');
+ if(method==='POST'&&req.headers.get('Origin')!==url.origin)fail(403,'origin_required');
+ if(path==='/api/session'&&method==='POST'){
+  try{return json({playerId:await player(req,db)});}catch(e){if(e.status!==401)throw e;}
+  if(!env.RATE_LIMIT_SALT)fail(503,'rate_limit_not_configured');
+  const ip=req.headers.get('CF-Connecting-IP');if(!ip)fail(503,'client_address_unavailable');
+  await rate(db,'session:'+await hash(env.RATE_LIMIT_SALT+':'+ip),5,3600);
+  const id=crypto.randomUUID(),t=token();
+  await db.prepare('INSERT INTO players(id,token_hash,created_at) VALUES(?,?,?)').bind(id,await hash(t),now()).run();
+  return json({playerId:id},201,{'Set-Cookie':'__Host-rb_session='+t+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000'});
+ }
+ const p=await player(req,db);await rate(db,'request:'+p,90);
+ if(path==='/api/humanity/join'&&method==='POST'){
+  const b=await body(req),[age,gender,portrait]=profile(b);
+  // Reuse an unvoted membership; a completed participant may not vote twice in the same room.
+  const existing=await db.prepare('SELECT room_id FROM memberships WHERE player_id=? AND NOT EXISTS(SELECT 1 FROM votes WHERE votes.room_id=memberships.room_id AND votes.player_id=memberships.player_id) ORDER BY joined_at DESC LIMIT 1').bind(p).first();
+  if(existing)return json({roomId:existing.room_id});
+  const rooms=(await db.prepare('SELECT id,vote_count FROM rooms WHERE kind=? AND NOT EXISTS(SELECT 1 FROM memberships WHERE room_id=rooms.id AND player_id=?) ORDER BY id LIMIT 1000').bind('humanity',p).all()).results;
+  let r=pickHumanityRoom(rooms);
+  if(r===null){
+   // Atomic conditional creation: do not create a new room while an under-1000 room exists.
+   const made=await db.prepare("INSERT INTO rooms(kind,created_at) SELECT 'humanity',? WHERE NOT EXISTS(SELECT 1 FROM rooms WHERE kind='humanity' AND vote_count<1000) RETURNING id").bind(now()).first();
+   r=made?.id??(await db.prepare("SELECT id FROM rooms WHERE kind='humanity' AND vote_count<1000 ORDER BY id LIMIT 1").first())?.id;
+   if(!r)fail(409,'retry_join');
+  }
+  await db.prepare('INSERT OR IGNORE INTO memberships(room_id,player_id,joined_at,age,gender,portrait_id) VALUES(?,?,?,?,?,?)').bind(r,p,now(),age,gender,portrait).run();
+  return json({roomId:r},201);
+ }
+ if(path==='/api/humanity/result'&&method==='GET'){
+  const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);return json(await result(db,r,p));
+ }
+ if(path==='/api/humanity/vote'&&method==='POST'){
+  const b=await body(req),r=roomId(b.roomId);if(!choices.includes(b.choice))fail(400,'invalid_choice');await membership(db,r,p);
+  await db.prepare('INSERT OR IGNORE INTO votes(room_id,player_id,choice,created_at) VALUES(?,?,?,?)').bind(r,p,b.choice,now()).run();
+  return json(await result(db,r,p));
+ }
+ // Public free-text reads and writes stay disabled until moderation and UI escaping are verified.
+ fail(404,'not_found');
+}
+export default {async fetch(req,env){
+ const path=new URL(req.url).pathname;
+ if(!path.startsWith('/api/'))return env.ASSETS.fetch(req);
+ try{return await api(req,env);}catch(e){if(e instanceof ApiError)return json({error:e.message},e.status);return json({error:'internal_error'},500);}
+}};
