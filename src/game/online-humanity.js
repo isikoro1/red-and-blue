@@ -82,7 +82,6 @@
     onlineText(details,'strong',(cpu?'#CPU-'+String(op.participant).padStart(2,'0')+'（CPU）':'#'+op.participant)+' '+label);
     const tag=onlineText(details,'p',op.declaration===null?(cpu?'未表明':'意見'):(['赤','青','棄権'][op.declaration]||'不明')+'を表明');
     if(op.declaration===0||op.declaration===1)tag.style.color=op.declaration===0?'#f04b57':'#4c84ff';
-    if(cpu&&op.flavor){const flavor=onlineText(details,'p','（'+op.flavor+'）');flavor.className='muted';}
     if(typeof op.body==='string'&&op.body.trim())onlineText(details,'p',op.body);
     return row;
   }
