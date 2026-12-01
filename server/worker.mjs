@@ -20,7 +20,7 @@ async function rate(db,key,limit,period=60){
  if(!row)fail(429,'rate_limited');
 }
 async function player(req,db){
- const t=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-rb_session='))?.slice(18);
+ const t=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-rb_session='))?.slice('__Host-rb_session='.length);
  if(!t||!/^[a-f0-9-]{72}$/.test(t))fail(401,'session_required');
  const p=await db.prepare('SELECT id,blocked FROM players WHERE token_hash=?').bind(await hash(t)).first();
  if(!p||p.blocked)fail(401,'session_required');return p.id;

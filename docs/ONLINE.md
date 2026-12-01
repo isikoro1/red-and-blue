@@ -10,3 +10,15 @@
 ## テスト環境の準備
 D1のテストDBを作成し、別Workerの設定に main=server/worker.mjs、assets.binding=ASSETS、assets.run_worker_first=["/api/*"]、d1_databases の DB binding と実DB ID、ONLINE_ENABLED=false を指定する。RATE_LIMIT_SALT は secret として設定。migrations を適用後、ローカルまたはアクセス制限済みテスト環境でのみ有効化する。実DB IDを推測してコミットしない。既存 wrangler.jsonc は変更しない。
 テスト: node --test server/matching.test.mjs。本番/テストビルド、D1統合、並行投票、再送、認証・Origin・入力サイズ、停止フラグ、既存ソロの回帰を確認する。今回の実行結果は未確認。
+
+## テストDB作成後の手順
+テストDB作成済み（利用者確認）。wrangler.test.jsonc に接続設定を追加。本番設定は未変更。公開URLなし、ONLINE_ENABLED=false を維持する。
+ローカルでリポジトリを取得し、feature/online-foundation を checkout した上で、次を実行する。
+
+```sh
+npx wrangler login
+npx wrangler d1 migrations apply red-and-blue-test --remote --config wrangler.test.jsonc
+npx wrangler d1 execute red-and-blue-test --remote --config wrangler.test.jsonc --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
+```
+
+remote 適用はテストDBのみ。まだ実行していない。RATE_LIMIT_SALT は公開リポジトリに保存しない。ローカルでの API 統合テストとアクセス制限の確認後にのみオンラインを有効化する。
