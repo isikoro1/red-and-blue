@@ -87,12 +87,19 @@ export async function api(req,env){
  }
  if(path==='/api/humanity/vote'&&method==='POST'){
   const b=await body(req),r=roomId(b.roomId);if(!choices.includes(b.choice))fail(400,'invalid_choice');await membership(db,r,p);
-  await db.prepare('INSERT OR IGNORE INTO votes(room_id,player_id,choice,created_at) VALUES(?,?,?,?)').bind(r,p,b.choice,now()).run();
+  const text=b.text===undefined?'':b.text;
+  if(typeof text!=='string'||Array.from(text).length>50||/[\u0000-\u001f\u007f]/u.test(text))fail(400,'invalid_opinion');
+  const comment=text.trim();
+  const insert=db.prepare('INSERT OR IGNORE INTO votes(room_id,player_id,choice,created_at) VALUES(?,?,?,?)').bind(r,p,b.choice,now());
+  if(comment){
+   // Batch is atomic. Insert the pending comment only if no vote exists yet.
+   await db.batch([db.prepare('INSERT INTO opinions(id,room_id,player_id,declaration,body,created_at,hidden) SELECT ?,?,?,NULL,?,?,1 WHERE NOT EXISTS(SELECT 1 FROM votes WHERE room_id=? AND player_id=?)').bind(crypto.randomUUID(),r,p,comment,now(),r,p),insert]);
+  }else await insert.run();
   return json(await result(db,r,p));
  }
  if(path==='/api/humanity/opinions'&&method==='GET'){
   const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);
-  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND o.declaration IS NOT NULL AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
+  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND (o.declaration IS NOT NULL OR o.hidden=0) AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
   const snapshot=await db.prepare('SELECT COUNT(*) AS n FROM votes WHERE room_id=?').bind(r).first();
   return json({opinions:rows,cpu:cpuOpinions(r,snapshot.n)});
  }

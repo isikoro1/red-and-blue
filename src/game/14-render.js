@@ -159,19 +159,20 @@
     }
     if(state.modal.kind==='vote'){
       const label = labels[state.modal.choice];
-      const showText = !soloDeclaration()&&canDeclare();
+      const serverVote=!!state.room.serverRoomId;
+      const showText = serverVote||(!soloDeclaration()&&canDeclare());
       modal.innerHTML = `
         <h3>${esc(state.modal.title)}</h3>
         <p>${state.modal.choice===2 ? (state.room.abstainRule==='dead'?'棄権すると死亡します（全員棄権の場合を除く）。本当に棄権しますか？':'本当に押さずに棄権しますか？') : '本当にこのボタンを押しますか？'}</p>
-        ${showText ? `<textarea id="speechInput" maxlength="100" placeholder="表明コメント（任意・50文字まで）"></textarea><div class="count" id="speechCount">0 / 50</div><p class="speech-policy">暴言・差別表現・個人情報・連絡先は投稿できません。</p><div id="speechError" class="speech-error" role="status"></div>` : ''}
-        ${showText?`<p>表明だけなら投票は確定しません。実際の投票先は別の色でも構いません。</p><p>現在の表明：${state.playerDeclaration?esc(declarationLabel(state.playerDeclaration.choice)):'なし'}</p><button id="voteDeclare" class="observe-btn">${esc(declarationLabel(state.modal.choice))}を表明する（投票しない）</button>`:''}
+        ${showText ? `<textarea id="speechInput" maxlength="100" placeholder="${serverVote?'あなたの意見（任意・50文字まで）':'表明コメント（任意・50文字まで）'}"></textarea><div class="count" id="speechCount">0 / 50</div><p class="speech-policy">暴言・差別表現・個人情報・連絡先は投稿できません。</p><div id="speechError" class="speech-error" role="status"></div>` : ''}
+        ${serverVote?'<p>コメントは承認後に公開されます。投票色は公開しません。</p>':showText?`<p>表明だけなら投票は確定しません。実際の投票先は別の色でも構いません。</p><p>現在の表明：${state.playerDeclaration?esc(declarationLabel(state.playerDeclaration.choice)):'なし'}</p><button id="voteDeclare" class="observe-btn">${esc(declarationLabel(state.modal.choice))}を表明する（投票しない）</button>`:''}
         <div class="modal-actions">
           <button class="ghost" id="cancelVote">キャンセル</button>
           <button class="observe-btn" id="confirmVote">${esc(label)}を確定する</button>
         </div>`;
       $('#cancelVote', modal).onclick = closeModal;
-      const input = $('#speechInput', modal); if(input&&state.playerDeclaration?.choice===state.modal.choice)input.value=state.playerDeclaration.text||''; const count = $('#speechCount', modal);
-      if(input && count){ input.oninput = ()=> { input.value=Array.from(input.value).slice(0,50).join(''); count.textContent = `${Array.from(input.value).length} / 50`; const issue=speechIssue(input.value);$('#speechError',modal).textContent=issue;$('#voteDeclare',modal).disabled=!!issue; }; input.oninput(); }
+      const input = $('#speechInput', modal); if(input&&!serverVote&&state.playerDeclaration?.choice===state.modal.choice)input.value=state.playerDeclaration.text||''; const count = $('#speechCount', modal);
+      if(input && count){ input.oninput = ()=> { input.value=Array.from(input.value).slice(0,50).join(''); count.textContent = `${Array.from(input.value).length} / 50`; const issue=speechIssue(input.value);$('#speechError',modal).textContent=issue;const declare=$('#voteDeclare',modal);if(declare)declare.disabled=!!issue;if(serverVote)$('#confirmVote',modal).disabled=!!issue; }; input.oninput(); }
       $('#voteDeclare',modal)?.addEventListener('click',()=>declareChoice(state.modal.choice,input.value));
       $('#confirmVote', modal).onclick = ()=> submitVote(state.modal.choice, input ? Array.from(input.value).slice(0,50).join('') : '');
     }

@@ -1,7 +1,7 @@
   function submitVote(choice, draft){
     if(state.result || !Number.isInteger(choice) || choice<0 || choice>3 || (choice===3&&!state.room.black) || (choice===2&&(!canAbstain(state.room)||(mode!==1&&state.left>0))) || typeof draft!=='string') return;
     const r = state.room;
-    if(r.serverRoomId){void submitServerHumanity(choice);return;}
+    if(r.serverRoomId){void submitServerHumanity(choice,draft);return;}
     draft = '';
     const issue=speechIssue(draft);if(issue){const error=$('#speechError');if(error)error.textContent=issue;return;}
     resolveKillerChoices(r,choice);
