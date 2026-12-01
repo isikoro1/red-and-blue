@@ -1,3 +1,4 @@
+import { selectOpinions } from '../domain/opinion-selection.mjs';
 import {cpuOpinions} from '../cpu-opinions.mjs';
 import { combineVotes,ensureInitialRooms } from '../cpu-backfill.mjs';
 import { stagingAuth } from '../staging-auth.mjs';
@@ -124,13 +125,7 @@ export async function api(req,env){
   const snapshot=await db.prepare('SELECT COUNT(*) AS n FROM votes WHERE room_id=?').bind(r).first();
   const cpu=cpuOpinions(r,snapshot.n);
   const seed=await hash(env.RATE_LIMIT_SALT+':listen:'+r+':'+attempt+':'+p);
-  // Deterministic rotation within each priority group, avoiding repeats while available.
-  const sample=(items,n,offset)=>items.length?Array.from({length:Math.min(n,items.length)},(_,i)=>items[(offset+i)%items.length]):[];
-  const amount=1+(parseInt(seed.slice((used.count-1)*2,used.count*2),16)%2);
-  let offset=0;for(let i=1;i<used.count;i++)offset+=1+(parseInt(seed.slice((i-1)*2,i*2),16)%2);
-  const humans=sample(rows,amount,offset+parseInt(seed.slice(10,18),16));
-  const bots=sample(cpu,amount-humans.length,Math.max(0,offset-rows.length)+parseInt(seed.slice(18,26),16));
-  return json({opinions:humans,cpu:bots,remaining:5-used.count});
+  return json({...selectOpinions(rows,cpu,seed,used.count),remaining:5-used.count});
  }
  if(path==='/api/humanity/opinions'&&method==='POST'){
   const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);

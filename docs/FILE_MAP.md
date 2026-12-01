@@ -49,6 +49,7 @@
 | server/worker.mjs | サーバー入口 | 静的配信、テスト認証、API委譲、例外捕捉 |
 | server/controllers/api.mjs | API制御層（暫定） | ルーティング、認証、業務処理、SQL |
 | server/http/response.mjs | HTTP応答共通処理 | JSON応答、API例外 |
+| server/domain/opinion-selection.mjs | 意見抽選ルール | 未取得優先・重複抑制 |
 | server/matching.mjs | 部屋抽選・生死判定 | 純粋なルール処理 |
 | server/cpu-backfill.mjs | CPU補完 | CPU票と初期部屋作成 |
 | server/cpu-opinions.mjs | CPU意見生成 | サーバー側CPU発言 |
@@ -93,3 +94,6 @@ JavaScript・HTML・CSS・現行DB・URL・ゲーム仕様を維持する。Reac
 
 今回の検証: 元のapi関数本文が完全一致すること、連結したサーバーコードの構文を確認。
 実環境でのモジュール解決・D1統合・ブラウザ回帰・Cloudflareビルドは未実施。
+
+## v2.19 意見抽選の重複抑制
+従来は人間が少ない場合に毎回人間を優先して同一人物を再表示していた。純粋関数 server/domain/opinion-selection.mjs（意見抽選ルール）に抽選を分離。固定候補集合では未取得の人間→未取得のCPU→全候補消化後の再抽選の順。抽選周期の境界では可能な限り直前の人物を避け、残候補1人なら1件だけ返す。同一操作内の重複なし。候補集合が他の利用者の投票・投稿で変化する場合は履歴を再構成する方式のため重複し得る。DB変更なし。固定候補集合0〜10人間×0〜10CPU×20種seed×5回（12100ケース）検証。実環境未確認。
