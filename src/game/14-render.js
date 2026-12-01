@@ -63,7 +63,7 @@
     if(state.animateRule){state.animateRule=false;animateNovel(f.querySelectorAll(' .content>div:first-child>.panel .section-title, .content>div:first-child>.panel .rule-copy, .content>div:first-child>.panel .rule-line'));}
     if(r.serverRoomId&&!state.result){
       for(const id of ['monitorBtn']){const button=$('#'+id);if(button){button.disabled=true;button.title='オンラインでの共有は準備中です';}}
-      const note=document.createElement('p');note.className='muted';note.textContent='オンライン接続中。CPUは明記され、コメントは承認制です。';f.prepend(note);
+      const note=document.createElement('p');note.className='muted online-room-note';note.textContent='オンライン接続中。CPUは明記され、コメントは承認制です。';f.querySelector('.venue-head').append(note);
     }
     if($('#inlineOpinion'))bindReactions($('#inlineOpinion'));
     bindVolume();
