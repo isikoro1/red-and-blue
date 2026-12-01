@@ -1,7 +1,7 @@
 # 実装設計・保守方針
 
 ## 現行構成
-単一 index.html に HTML/CSS/JavaScript（インラインscript 2本）、埋め込み人物・会場画像、Web AudioによるBGMを収録。外部通信はCSP connect-src 'none' で禁止。実行状態はメモリ、進行・設定等はlocalStorage。ビルドツール不要。
+最新の実行構成・物理名と論理名・移行方針は [FILE_MAP.md](FILE_MAP.md) を参照。現在はソース分割済みのブラウザJSをビルド時に連結し、Cloudflare Workers + D1でオンラインAPIを提供する。以降の過去記録には当時の構成を含む。
 
 ## コードの索引
 | 責務 | 主な関数・変数 |
