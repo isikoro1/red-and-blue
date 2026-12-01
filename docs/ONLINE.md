@@ -52,3 +52,6 @@ Zero Trust の超過課金同意を避け、テスト専用 Basic 認証を追�
 
 ## オンライン人物表示の復旧
 CPUに安定した年代・性別・画像選択用seed・仕草を付与。既存portraitForとportrait-lineを再利用。人間の投稿は登録済み任意プロフィールのみ表示し、未指定は不明扱い。実票・嘘フラグ・未承認本文は返さない。DOM textContentと既存の画像アセットのみ使用。既存DB変更不要。CPU発言分布は維持。単体テストの期待フィールド更新、ビルド・実機未確認。
+
+## 本番D1接続準備（未公開）
+本番用 red-and-blue-prod の作成を利用者確認。wrangler.jsonc に独立DB binding と Worker entrypoint を設定。ONLINE_ENABLED=false、本番ビルドのオンラインUI無効を維持。main 未マージ。初期SQL、RATE_LIMIT_SALT secret、本番デプロイ、攻撃テストは未実施。テストDBは変更しない。
