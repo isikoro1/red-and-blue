@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {stagingAuth} from './staging-auth.mjs';
+const env={STAGING_USERNAME:'tester',STAGING_PASSWORD:'example-test-only-password-123'};
+const req=(authorization)=>new Request('https://staging.example/',{headers:authorization?{Authorization:authorization}:{}});
+test('missing secrets fail closed',async()=>assert.equal((await stagingAuth(req(),{})).status,503));
+test('short password fails closed',async()=>assert.equal((await stagingAuth(req(),{...env,STAGING_PASSWORD:'short'})).status,503));
+test('missing credentials challenge',async()=>assert.equal((await stagingAuth(req(),env)).status,401));
+test('wrong credentials rejected',async()=>assert.equal((await stagingAuth(req('Basic '+btoa('tester:wrong')),env)).status,401));
+test('correct credentials accepted',async()=>assert.equal(await stagingAuth(req('Basic '+btoa(env.STAGING_USERNAME+':'+env.STAGING_PASSWORD)),env),null));

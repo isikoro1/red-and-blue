@@ -1,6 +1,7 @@
   function submitVote(choice, draft){
     if(state.result || !Number.isInteger(choice) || choice<0 || choice>3 || (choice===3&&!state.room.black) || (choice===2&&(!canAbstain(state.room)||(mode!==1&&state.left>0))) || typeof draft!=='string') return;
     const r = state.room;
+    if(r.serverRoomId){void submitServerHumanity(choice,draft);return;}
     draft = '';
     const issue=speechIssue(draft);if(issue){const error=$('#speechError');if(error)error.textContent=issue;return;}
     resolveKillerChoices(r,choice);
@@ -23,6 +24,7 @@
 
   function finishSkip(auto=false){
     if(state.result||!canAbstain(state.room)) return;
+    if(state.room.serverRoomId){void submitServerHumanity(2);return;}
     resolveKillerChoices(state.room,2);
     const counts = [...state.room.counts]; counts[2] += 1;
     const res = judge(state.room,counts,2);

@@ -12,6 +12,10 @@ function replaceOnce(from, to) {
   if (html.split(from).length !== 2) throw new Error('Expected one match: ' + from.slice(0, 100));
   html = html.replace(from, () => to);
 }
+if (test) {
+  replaceOnce('const HUMANITY_SERVER_ENABLED = false;', 'const HUMANITY_SERVER_ENABLED = true;');
+  replaceOnce("connect-src 'none'", "connect-src 'self'");
+}
 if (!test) {
   replaceOnce('SURVIVAL EXPERIMENT · 動作検証版', 'SURVIVAL EXPERIMENT');
   replaceOnce('const ALLOW_TEST_CPU = true;', 'const ALLOW_TEST_CPU = false;');

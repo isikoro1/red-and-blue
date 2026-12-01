@@ -1,9 +1,24 @@
 {
   "name": "red-and-blue",
+  "main": "server/worker.mjs",
   "compatibility_date": "2026-11-27",
-  "assets": {
-    "directory": "./dist"
-  },
   "workers_dev": false,
-  "preview_urls": false
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "ONLINE_ENABLED": "false",
+    "STAGING_AUTH_REQUIRED": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "red-and-blue-prod",
+      "database_id": "b3e33a5a-3537-410f-8f2f-8914e6c6f4d9",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
