@@ -10,7 +10,7 @@
     "run_worker_first": true
   },
   "vars": {
-    "ONLINE_ENABLED": "false",
+    "ONLINE_ENABLED": "true",
     "STAGING_AUTH_REQUIRED": "true"
   },
   "d1_databases": [
@@ -20,5 +20,6 @@
       "database_id": "c3d1011b-4897-4ab2-8bd4-d9a5e95d8bf4",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "keep_vars": false
 }

@@ -1,3 +1,4 @@
+import { STAGING_CHECK_HTML, STAGING_CHECK_JS } from './staging-check.mjs';
 import { stagingAuth } from './staging-auth.mjs';
 import { pickHumanityRoom,humanityResult } from './matching.mjs';
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
@@ -42,7 +43,11 @@ function profile(b){
 }
 export async function api(req,env){
  const db=env.DB,url=new URL(req.url),path=url.pathname,method=req.method;
- if(path==='/api/health'&&method==='GET')return json({enabled:env.ONLINE_ENABLED==='true'&&!!db});
+ if(path==='/api/health'&&method==='GET'){
+  let database=false;
+  if(db){try{database=!!await db.prepare("SELECT id FROM rooms WHERE kind='humanity' LIMIT 1").first();}catch{}}
+  return json({enabled:env.ONLINE_ENABLED==='true'&&database,database,sessionConfigured:!!env.RATE_LIMIT_SALT});
+ }
  if(env.ONLINE_ENABLED!=='true'||!db)fail(503,'online_disabled');
  if(!['GET','POST'].includes(method))fail(405,'method_not_allowed');
  if(method==='POST'&&req.headers.get('Origin')!==url.origin)fail(403,'origin_required');
@@ -68,6 +73,7 @@ export async function api(req,env){
    const made=await db.prepare("INSERT INTO rooms(kind,created_at) SELECT 'humanity',? WHERE NOT EXISTS(SELECT 1 FROM rooms WHERE kind='humanity' AND vote_count<1000) RETURNING id").bind(now()).first();
    r=made?.id??(await db.prepare("SELECT id FROM rooms WHERE kind='humanity' AND vote_count<1000 ORDER BY id LIMIT 1").first())?.id;
    if(!r)fail(409,'retry_join');
+   if(await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())return json({roomId:r,alreadyJoined:true});
   }
   await db.prepare('INSERT OR IGNORE INTO memberships(room_id,player_id,joined_at,age,gender,portrait_id) VALUES(?,?,?,?,?,?)').bind(r,p,now(),age,gender,portrait).run();
   return json({roomId:r},201);
@@ -88,6 +94,8 @@ export default {async fetch(req,env){
   const denied=await stagingAuth(req,env);if(denied)return denied;
  }
  const path=new URL(req.url).pathname;
+ if(path==='/online-check'&&env.STAGING_AUTH_REQUIRED==='true')return new Response(STAGING_CHECK_HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+ if(path==='/online-check.js'&&env.STAGING_AUTH_REQUIRED==='true')return new Response(STAGING_CHECK_JS,{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  if(!path.startsWith('/api/')){
   const asset=await env.ASSETS.fetch(req);
   if(env.STAGING_AUTH_REQUIRED!=='true')return asset;

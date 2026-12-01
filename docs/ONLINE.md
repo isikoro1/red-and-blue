@@ -28,3 +28,6 @@ npx wrangler d1 execute red-and-blue-test --remote --config wrangler.test.jsonc 
 
 ## テスト環境の認証
 Zero Trust の超過課金同意を避け、テスト専用 Basic 認証を追加。wrangler.test.jsonc は assets.run_worker_first=true と STAGING_AUTH_REQUIRED=true を指定。全静的アセットとAPIに認証を要求し、秘密値がない場合は503。STAGING_USERNAME と STAGING_PASSWORD（ASCII、24文字以上のランダム値）はテストWorkerのランタイム Secret に登録する。GitHubへ保存しない。HTTPSのみ使用。ドメイン追加は認証版デプロイと秘密設定の後。未認証401、誤パスワード401、正しい認証、静的アセットとAPIの保護を実機確認する。二段階認証は未実装。ONLINE_ENABLED=false は維持。テストコードを追加したが実行未確認。
+
+## API統合確認画面
+認証済みテスト環境専用 /online-check を追加。health は実際のD1クエリで初期ルーム存在を確認し、セッション用秘密値の設定有無も返す。テスト設定だけ ONLINE_ENABLED=true。RATE_LIMIT_SALT をランタイムSecretに設定するまでは新規匿名セッションを発行しない。画面でDB確認、匿名参加、赤青棄権、再送、結果更新を試す。既存ゲーム画面への直接接続は未実装。本番は未変更。実行テスト未実施。
