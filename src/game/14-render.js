@@ -52,7 +52,7 @@
               ${r.black?`<button class="switch" data-vote="3" aria-label="黒を押す"><div class="base"><div class="cap" style="--light:#666; --main:#26282b; --dark:#090a0b">黒</div></div></button>`:''}
             </div>
             <div class="cmds">
-              <button class="observe-btn" id="observeBtn"><span>見渡す</span></button>
+              <button class="observe-btn" id="observeBtn" ${r.serverRoomId&&(r.listenRemaining<=0||humanityBusy)?'disabled':''}><span>${r.serverRoomId?'意見を聞く':'見渡す'}</span>${r.serverRoomId?`<span class="remaining">残り ${r.listenRemaining} 回</span>`:''}</button>
               ${mode===1&&canAbstain(r)?'<button class="ghost" data-vote="2" style="grid-column:1/-1">押さない（棄権）</button>':''}
             </div>
           </div>`}
@@ -181,7 +181,7 @@
         status.textContent='表明を送信中…';
         try{
           await postOnlineDeclaration(room,choice,text);
-          if(state.room===room&&state.modal===pending){showOnlineObservation();}
+          if(state.room===room&&state.modal===pending){closeModal();render();}
         }catch{if(state.room===room&&state.modal===pending)status.textContent='表明できませんでした。もう一度お試しください。';}
         finally{if(state.room===room&&state.modal===pending){controls.forEach(el=>el.disabled=false);}}
       });

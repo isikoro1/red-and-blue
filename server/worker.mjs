@@ -100,9 +100,27 @@ export async function api(req,env){
  }
  if(path==='/api/humanity/opinions'&&method==='GET'){
   const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);
-  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant,m.age,m.gender,m.portrait_id AS portraitId FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND (o.declaration IS NOT NULL OR o.hidden=0) AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
+  // Read-only status; the full opinion list is no longer sent to clients.
+  const used=await db.prepare("SELECT count FROM rate_limits WHERE key=? AND window=0").bind('listen:'+r+':'+p).first();
+  return json({remaining:Math.max(0,5-(used?.count||0))});
+ }
+ if(path==='/api/humanity/listen'&&method==='POST'){
+  const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);
+  const key='listen:'+r+':'+p;
+  // Permanent per-membership counter; atomic cap even across tabs or reloads.
+  const used=await db.prepare("INSERT INTO rate_limits(key,window,count) SELECT ?,0,1 WHERE NOT EXISTS(SELECT 1 FROM votes WHERE room_id=? AND player_id=?) ON CONFLICT(key,window) DO UPDATE SET count=count+1 WHERE count<5 RETURNING count").bind(key,r,p).first();
+  if(!used)fail(409,'listen_unavailable');
+  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body,m.rowid AS participant,m.age,m.gender,m.portrait_id AS portraitId FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND o.player_id<>? AND (o.declaration IS NOT NULL OR (o.hidden=0 AND trim(o.body)<>'')) AND p.blocked=0 AND NOT EXISTS(SELECT 1 FROM opinions newer WHERE newer.room_id=o.room_id AND newer.player_id=o.player_id AND (newer.declaration IS NOT NULL OR (newer.hidden=0 AND trim(newer.body)<>'')) AND (newer.created_at>o.created_at OR (newer.created_at=o.created_at AND newer.id>o.id))) ORDER BY m.rowid LIMIT 1000").bind(r,p).all()).results;
   const snapshot=await db.prepare('SELECT COUNT(*) AS n FROM votes WHERE room_id=?').bind(r).first();
-  return json({opinions:rows,cpu:cpuOpinions(r,snapshot.n)});
+  const cpu=cpuOpinions(r,snapshot.n);
+  const seed=await hash(env.RATE_LIMIT_SALT+':listen:'+r+':'+p);
+  // Deterministic rotation within each priority group, avoiding repeats while available.
+  const sample=(items,n,offset)=>items.length?Array.from({length:Math.min(n,items.length)},(_,i)=>items[(offset+i)%items.length]):[];
+  const amount=1+(parseInt(seed.slice((used.count-1)*2,used.count*2),16)%2);
+  let offset=0;for(let i=1;i<used.count;i++)offset+=1+(parseInt(seed.slice((i-1)*2,i*2),16)%2);
+  const humans=sample(rows,amount,offset+parseInt(seed.slice(10,18),16));
+  const bots=sample(cpu,amount-humans.length,Math.max(0,offset-rows.length)+parseInt(seed.slice(18,26),16));
+  return json({opinions:humans,cpu:bots,remaining:5-used.count});
  }
  if(path==='/api/humanity/opinions'&&method==='POST'){
   const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);
@@ -122,7 +140,7 @@ export async function api(req,env){
  }
  if(path==='/api/debug/reset-votes'&&method==='POST'&&env.STAGING_AUTH_REQUIRED==='true'){
   const denied=await stagingAuth(req,env);if(denied)return denied;
-  await db.batch([db.prepare('UPDATE rooms SET vote_count=vote_count-1 WHERE id IN (SELECT room_id FROM votes WHERE player_id=?)').bind(p),db.prepare('DELETE FROM votes WHERE player_id=?').bind(p)]);
+  await db.batch([db.prepare('UPDATE rooms SET vote_count=vote_count-1 WHERE id IN (SELECT room_id FROM votes WHERE player_id=?)').bind(p),db.prepare('DELETE FROM votes WHERE player_id=?').bind(p),db.prepare("DELETE FROM rate_limits WHERE window=0 AND key LIKE ?").bind('listen:%:'+p)]);
   return json({ok:true});
  }
  fail(404,'not_found');
