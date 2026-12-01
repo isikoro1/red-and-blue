@@ -346,3 +346,6 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 .online-report-dialog::backdrop{background:rgba(0,0,0,.65)}
 .online-report-dialog select{display:block;width:100%;margin:8px 0 12px}
 .online-report-dialog .modal-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+.online-roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.online-roadmap button{white-space:normal;opacity:.65;cursor:not-allowed}.online-roadmap small{display:block;font-size:11px;margin-top:4px;color:#b7c4d3}
+@media(max-width:420px){.online-roadmap{grid-template-columns:1fr}}
