@@ -73,13 +73,13 @@
     const room=state.room,panel=onlinePanel('会場の様子・発言');
     onlineText(panel,'p','人間 '+room.humanCount+'人 ／ CPU '+room.cpuCount+'人');
     const list=document.createElement('div');panel.append(list);
-    for(let i=0;i<room.cpuCount;i++){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#CPU-'+String(i+1).padStart(2,'0')+'（CPU）');onlineText(row,'p',['周囲を静かに見渡している。','腕を組んで考えている。','他の参加者の反応を待っている。'][i%3]);list.append(row);}
     try{
       const data=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);
-      if(state.room!==room||state.modal?.kind!=='online-panel')return;
+      if(state.room!==room||state.modal?.kind!=='online-panel'||!panel.contains(list))return;
       for(const op of data.opinions){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#'+op.participant+' ／ '+(['赤','青','棄権'][op.declaration]||'不明')+'を表明');if(op.body.trim())onlineText(row,'p',op.body);
         const reason=document.createElement('select');for(const [v,label] of [['abuse','不適切な表現'],['personal_info','個人情報'],['spam','スパム'],['other','その他']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label;reason.append(opt);}row.append(reason);
         const report=onlineText(row,'button','通報');report.onclick=async()=>{report.disabled=true;try{await humanityRequest('humanity/report',{roomId:room.serverRoomId,id:op.id,reason:reason.value});report.textContent='通報済み';}catch{report.textContent='通報失敗・再試行';report.disabled=false;}};list.append(row);}
+      for(const op of data.cpu){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#CPU-'+String(op.participant).padStart(2,'0')+'（CPU）');const tag=onlineText(row,'p',op.declaration===null?'未表明':(['赤','青'][op.declaration]+'を表明'));if(op.declaration!==null)tag.style.color=op.declaration===0?'#f04b57':'#4c84ff';onlineText(row,'p',op.body);list.append(row);}
     }catch{onlineText(list,'p','発言の取得に失敗しました。');}
   }
   function showOnlineDeclaration(){
