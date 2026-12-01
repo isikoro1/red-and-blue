@@ -21,4 +21,7 @@ npx wrangler d1 migrations apply red-and-blue-test --remote --config wrangler.te
 npx wrangler d1 execute red-and-blue-test --remote --config wrangler.test.jsonc --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
 ```
 
-remote 適用はテストDBのみ。まだ実行していない。RATE_LIMIT_SALT は公開リポジトリに保存しない。ローカルでの API 統合テストとアクセス制限の確認後にのみオンラインを有効化する。
+上記 remote 適用手順は未構築DB用。現在の red-and-blue-test はダッシュボードで初期SQLを適用済みのため、0001 を再実行しない。Wranglerの適用履歴との整合は今後確認する。RATE_LIMIT_SALT は公開リポジトリに保存しない。ローカルでの API 統合テストとアクセス制限の確認後にのみオンラインを有効化する。
+
+## テストDBの構築確認（2026-12-01）
+利用者のD1コンソールでゲーム用8テーブル、count_vote トリガー、rooms の id=1 / kind=humanity / vote_count=0 を確認済み。ダッシュボードから初期SQLを手動適用した。Workersのデプロイ、DBバインディング実接続、API動作は未確認。本番WorkerにテストDBを接続しない。
