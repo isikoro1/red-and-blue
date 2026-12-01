@@ -85,6 +85,26 @@
     if(typeof op.body==='string'&&op.body.trim())onlineText(details,'p',op.body);
     return row;
   }
+  function showOnlineReport(room,op,trigger){
+    if(state.room!==room||!trigger.isConnected||document.querySelector('.online-report-dialog'))return;
+    const dialog=document.createElement('dialog');dialog.className='online-report-dialog';dialog.setAttribute('aria-labelledby','onlineReportHeading');
+    const heading=onlineText(dialog,'h3','投稿を通報する');heading.id='onlineReportHeading';
+    const label=onlineText(dialog,'label','通報理由');label.htmlFor='onlineReportReason';
+    const reason=document.createElement('select');reason.id='onlineReportReason';
+    for(const [v,name] of [['','理由を選択してください'],['abuse','不適切な表現'],['personal_info','個人情報'],['spam','スパム'],['other','その他']]){const opt=document.createElement('option');opt.value=v;opt.textContent=name;reason.append(opt);}dialog.append(reason);
+    const status=onlineText(dialog,'p','');status.setAttribute('role','status');
+    const actions=document.createElement('div');actions.className='modal-actions';dialog.append(actions);
+    const cancel=onlineText(actions,'button','キャンセル');cancel.className='ghost';
+    const send=onlineText(actions,'button','通報する');send.className='observe-btn';send.disabled=true;
+    let busy=false;reason.onchange=()=>{send.disabled=!reason.value||busy;};
+    cancel.onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    send.onclick=async()=>{if(busy||!reason.value)return;busy=true;send.disabled=cancel.disabled=reason.disabled=true;status.textContent='送信中…';
+      try{await humanityRequest('humanity/report',{roomId:room.serverRoomId,id:op.id,reason:reason.value});trigger.textContent='通報済み';trigger.disabled=true;dialog.close();}
+      catch{status.textContent='通報できませんでした。もう一度お試しください。';busy=false;send.disabled=cancel.disabled=reason.disabled=false;}
+    };
+    document.body.append(dialog);dialog.showModal();reason.focus();
+  }
   async function showOnlineObservation(){
     const room=state.room,panel=onlinePanel('会場の様子・発言');
     onlineText(panel,'p','人間 '+room.humanCount+'人 ／ CPU '+room.cpuCount+'人');
@@ -93,8 +113,7 @@
       const data=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);
       if(state.room!==room||state.modal?.kind!=='online-panel'||!panel.contains(list))return;
       for(const op of data.opinions){const row=onlineParticipantCard(op,false);
-        const reason=document.createElement('select');for(const [v,label] of [['abuse','不適切な表現'],['personal_info','個人情報'],['spam','スパム'],['other','その他']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label;reason.append(opt);}row.append(reason);
-        const report=onlineText(row,'button','通報');report.onclick=async()=>{report.disabled=true;try{await humanityRequest('humanity/report',{roomId:room.serverRoomId,id:op.id,reason:reason.value});report.textContent='通報済み';}catch{report.textContent='通報失敗・再試行';report.disabled=false;}};list.append(row);}
+        const report=onlineText(row,'button','通報');report.className='ghost online-report-trigger';report.setAttribute('aria-label','参加者 #'+op.participant+' の投稿を通報');report.onclick=()=>showOnlineReport(room,op,report);list.append(row);}
       for(const op of data.cpu)list.append(onlineParticipantCard(op,true));
     }catch{onlineText(list,'p','発言の取得に失敗しました。');}
   }
