@@ -2,12 +2,26 @@
   function showTitle(){
     debug=null;state.result=null;closeModal();$('#frame').classList.remove('experimental-frame'); if(state.starts>0) music.resumeRound('title');
     $('#app').style.setProperty('--bg-image',"url('@@RB_IMAGE:src/media/002.jpg@@')");
-    $('#frame').innerHTML=`<main class="title-screen"><button class="ghost settings-btn" id="settingsBtn" aria-label="設定">⚙ 設定</button><div class="title-kicker">SURVIVAL EXPERIMENT · 動作検証版</div><h1><span>赤</span>と<b>青</b></h1><p>あなたは、生き残れるか。</p><button id="begin" class="begin-btn">デスゲーム開始</button><div class="mode-menu">${collectionAvailable()?'<button id="collectionOpen">実績一覧</button>':''}${unlocked(progress)[2]?`<button id="scores">ハイスコア（端末内） BEST ${yen(progress.best)}</button>`:''}</div></main>`;
+    $('#frame').innerHTML=`<main class="title-screen"><button class="ghost settings-btn" id="settingsBtn" aria-label="設定">⚙ 設定</button><div class="title-kicker">SURVIVAL EXPERIMENT · 動作検証版</div><h1><span>赤</span>と<b>青</b></h1><p>あなたは、生き残れるか。</p><button id="begin" class="begin-btn">デスゲーム開始</button><div class="mode-menu"><button id="releaseNotesOpen">更新情報 <span id="releaseNotesNew" class="release-new" hidden>NEW</span></button>${collectionAvailable()?'<button id="collectionOpen">実績一覧</button>':''}${unlocked(progress)[2]?`<button id="scores">ハイスコア（端末内） BEST ${yen(progress.best)}</button>`:''}</div></main>`;
+    const releaseButton=$('#releaseNotesOpen'),releaseBadge=$('#releaseNotesNew');
+    let lastSeen='';try{lastSeen=localStorage.getItem('rb-release-notes-seen')||'';}catch{}
+    releaseBadge.hidden=!(progress.plays>0&&lastSeen!==releaseNotes[0].version);
+    releaseButton.onclick=()=>showReleaseNotes();
     if($('#collectionOpen'))$('#collectionOpen').onclick=()=>showCollection();
     $('#begin').onclick=()=>{if(progress.plays===0)showProfileStart(1,'offline',$('#begin'));else showPlayTypeMenu($('#begin'));};document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(!b.disabled)showModeIntro(Number(b.dataset.mode),b);});const scores=$('#scores');if(scores)scores.onclick=()=>{state.result=null;state.modal={kind:'scores'};$('#overlay').classList.add('show');$('#modal').innerHTML='<h3>ハイスコア（端末内）</h3>'+ (progress.scores.length?progress.scores.map((v,i)=>'<p>'+ (i+1)+'位　'+yen(v)+'</p>').join(''):'<p>まだ登録されていません。</p>')+'<h3>ブラックモード</h3>'+ (progress.blackScores.length?progress.blackScores.map((v,i)=>'<p>'+(i+1)+'位　'+v.rounds+'回戦突破 / '+yen(v.money)+'</p>').join(''):'<p>まだ記録がありません。</p>')+'<button id="closeScores" class="ghost">閉じる</button>';$('#closeScores').onclick=closeModal;};
     if($('#inlineOpinion'))bindReactions($('#inlineOpinion'));
     bindVolume();
     bindSettings();
+  }
+  function showReleaseNotes(){
+    state.modal={kind:'release-notes'};
+    $('#overlay').classList.add('show');
+    const modal=$('#modal');modal.className='modal feedback-modal release-notes-modal';
+    modal.innerHTML='<h3>更新情報</h3><div class="release-notes-list">'+releaseNotes.map(entry=>'<section class="release-entry"><h4>v'+esc(entry.version)+'</h4><ul>'+entry.changes.map(change=>'<li>'+esc(change)+'</li>').join('')+'</ul></section>').join('')+'</div><div class="modal-actions"><button id="releaseNotesClose" class="ghost">戻る</button></div>';
+    try{localStorage.setItem('rb-release-notes-seen',releaseNotes[0].version);}catch{}
+    const badge=$('#releaseNotesNew');if(badge)badge.hidden=true;
+    $('#releaseNotesClose').onclick=()=>{closeModal();$('#releaseNotesOpen')?.focus();};
+    $('#releaseNotesClose').focus();
   }
   function showProfileStart(m,type='offline',opener,back){
     if(m!==1&&type==='offline'){closeModal();begin(m,type);return;}

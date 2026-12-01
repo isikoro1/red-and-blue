@@ -44,6 +44,8 @@
 | src/data/character-dialogues.js | 固有キャラ会話 | 発言定義 |
 | src/data/characters.js | キャラクターデータ | キャラ定義 |
 | src/data/personalities.js | 性格データ | 性格定義 |
+| src/data/release-notes.js | 公開更新情報 | バージョン別のネタバレなし変更概要 |
+| docs/DEVELOPMENT_HISTORY.md | 過去の開発記録 | 詳細な旧履歴（ネタバレ注意） |
 | src/data/skills.js | スキルデータ | スキル定義 |
 | src/media/・assets/ | 素材 | 画像等 |
 | server/worker.mjs | サーバー入口 | 静的配信、テスト認証、API委譲、例外捕捉 |
@@ -56,7 +58,7 @@
 | server/staging-auth.mjs | テスト認証 | テスト環境のアクセス制御 |
 | server/staging-check.mjs | テスト確認画面 | テスト専用検証 |
 | migrations/ | DB定義 | スキーマ変更履歴 |
-| scripts/assemble.mjs | ソース組立 | 23断片を共有スコープで連結 |
+| scripts/assemble.mjs | ソース組立 | 24断片を共有スコープで連結 |
 | scripts/build.mjs | ビルド | 本番/テスト差分、CSP、構文検査 |
 | wrangler.jsonc / wrangler.test.jsonc | 環境設定 | Worker・D1・静的配信設定 |
 
@@ -97,3 +99,6 @@ JavaScript・HTML・CSS・現行DB・URL・ゲーム仕様を維持する。Reac
 
 ## v2.19 意見抽選の重複抑制
 従来は人間が少ない場合に毎回人間を優先して同一人物を再表示していた。純粋関数 server/domain/opinion-selection.mjs（意見抽選ルール）に抽選を分離。固定候補集合では未取得の人間→未取得のCPU→全候補消化後の再抽選の順。抽選周期の境界では可能な限り直前の人物を避け、残候補1人なら1件だけ返す。同一操作内の重複なし。候補集合が他の利用者の投票・投稿で変化する場合は履歴を再構成する方式のため重複し得る。DB変更なし。固定候補集合0〜10人間×0〜10CPU×20種seed×5回（12100ケース）検証。実環境未確認。
+
+## v2.20 公開更新情報とリリース整理
+タイトルに「更新情報」を追加。既プレイ端末で未読バージョンならNEWを表示し、閲覧時に端末内で既読化。初回には自動表示しない。公開版の概要だけをsrc/data/release-notes.jsとCHANGELOG.mdに記録し、旧CHANGELOGはdocs/DEVELOPMENT_HISTORY.mdに保存。能力詳細・隠し条件・確率を公開更新情報に含めない。v2.18とv2.19の修正は今回の公開版v2.20に統合。これ以前の履歴は確認済みの公開番号のみ掲載し、古い開発番号の不整合は推測で補完しない。DB変更なし。変更JS構文確認済み、全体ビルド・実機未確認。
