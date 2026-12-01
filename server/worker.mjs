@@ -70,7 +70,7 @@ export async function api(req,env){
   const existing=await db.prepare('SELECT room_id FROM memberships WHERE player_id=? AND NOT EXISTS(SELECT 1 FROM votes WHERE votes.room_id=memberships.room_id AND votes.player_id=memberships.player_id) ORDER BY joined_at DESC LIMIT 1').bind(p).first();
   if(existing)return json({roomId:existing.room_id});
   const rooms=(await db.prepare('SELECT id,vote_count FROM rooms WHERE kind=? AND NOT EXISTS(SELECT 1 FROM memberships WHERE room_id=rooms.id AND player_id=?) ORDER BY id LIMIT 1000').bind('humanity',p).all()).results;
-  let r=pickHumanityRoom(rooms);
+  let r=rooms.find(room=>room.id<=10)?.id??pickHumanityRoom(rooms);
   if(r===null){
    // Atomic conditional creation: do not create a new room while an under-1000 room exists.
    const made=await db.prepare("INSERT INTO rooms(kind,created_at) SELECT 'humanity',? WHERE NOT EXISTS(SELECT 1 FROM rooms WHERE kind='humanity' AND vote_count<1000) RETURNING id").bind(now()).first();
@@ -89,7 +89,32 @@ export async function api(req,env){
   await db.prepare('INSERT OR IGNORE INTO votes(room_id,player_id,choice,created_at) VALUES(?,?,?,?)').bind(r,p,b.choice,now()).run();
   return json(await result(db,r,p));
  }
- // Public free-text reads and writes stay disabled until moderation and UI escaping are verified.
+ if(path==='/api/humanity/opinions'&&method==='GET'){
+  const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);
+  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND o.declaration IS NOT NULL AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
+  return json({opinions:rows});
+ }
+ if(path==='/api/humanity/opinions'&&method==='POST'){
+  const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);
+  if(!choices.includes(b.choice)||typeof b.text!=='string'||Array.from(b.text).length>50||/[\u0000-\u001f\u007f]/u.test(b.text))fail(400,'invalid_opinion');
+  await rate(db,'opinion:'+p,5,60);
+  // Existing hidden column is a fail-closed moderation gate; whitespace sentinel for color-only.
+  await db.prepare('INSERT INTO opinions(id,room_id,player_id,declaration,body,created_at,hidden) VALUES(?,?,?,?,?,?,1)').bind(crypto.randomUUID(),r,p,b.choice,b.text.trim()||' ',now()).run();
+  return json({ok:true},201);
+ }
+ if(path==='/api/humanity/report'&&method==='POST'){
+  const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);
+  if(typeof b.id!=='string'||! /^[a-f0-9-]{36}$/.test(b.id)||!['abuse','personal_info','spam','other'].includes(b.reason))fail(400,'invalid_report');
+  await rate(db,'report:'+p,10,3600);
+  const op=await db.prepare('SELECT id FROM opinions WHERE id=? AND room_id=? AND player_id<>?').bind(b.id,r,p).first();if(!op)fail(404,'not_found');
+  await db.prepare('INSERT OR IGNORE INTO reports(opinion_id,player_id,reason,created_at) VALUES(?,?,?,?)').bind(b.id,p,b.reason,now()).run();
+  return json({ok:true});
+ }
+ if(path==='/api/debug/reset-votes'&&method==='POST'&&env.STAGING_AUTH_REQUIRED==='true'){
+  const denied=await stagingAuth(req,env);if(denied)return denied;
+  await db.batch([db.prepare('UPDATE rooms SET vote_count=vote_count-1 WHERE id IN (SELECT room_id FROM votes WHERE player_id=?)').bind(p),db.prepare('DELETE FROM votes WHERE player_id=?').bind(p)]);
+  return json({ok:true});
+ }
  fail(404,'not_found');
 }
 export default {async fetch(req,env){

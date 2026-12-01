@@ -1,5 +1,5 @@
 // Initial rooms only. CPU votes are reproducible, server-owned and separate from human votes.
-export const initialCpuSizes=Object.freeze([10,50,100]);
+export const initialCpuSizes=Object.freeze(Array(10).fill(10));
 export function cpuVotes(roomId,humanVotes){
  const size=initialCpuSizes[roomId-1]||0;
  const remaining=Math.max(0,size-humanVotes);
@@ -17,5 +17,5 @@ export function combineVotes(roomId,humanCounts){
 }
 export async function ensureInitialRooms(db){
  // Existing databases have room 1. Explicit IDs and OR IGNORE preserve all existing votes.
- await db.prepare("INSERT OR IGNORE INTO rooms(id,kind,created_at) VALUES (1,'humanity',unixepoch()),(2,'humanity',unixepoch()),(3,'humanity',unixepoch())").run();
+ await db.prepare("INSERT OR IGNORE INTO rooms(id,kind,created_at) VALUES (1,'humanity',unixepoch()),(2,'humanity',unixepoch()),(3,'humanity',unixepoch()),(4,'humanity',unixepoch()),(5,'humanity',unixepoch()),(6,'humanity',unixepoch()),(7,'humanity',unixepoch()),(8,'humanity',unixepoch()),(9,'humanity',unixepoch()),(10,'humanity',unixepoch())").run();
 }

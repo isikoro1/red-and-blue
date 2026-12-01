@@ -62,3 +62,33 @@
     catch{humanityError('投票結果を取得できませんでした。同じ部屋への再送は重複集計されません。',()=>submitServerHumanity(choice),()=>{closeModal();render();});}
     finally{humanityBusy=false;}
   }
+
+  function onlinePanel(title){
+    state.modal={kind:'online-panel'};$('#overlay').classList.add('show');const panel=$('#modal');panel.className='modal feedback-modal';panel.replaceChildren();
+    const heading=document.createElement('h3');heading.textContent=title;panel.append(heading);
+    const close=document.createElement('button');close.className='ghost';close.textContent='戻る';close.onclick=()=>{closeModal();render();};panel.append(close);return panel;
+  }
+  function onlineText(panel,tag,value){const el=document.createElement(tag);el.textContent=String(value);panel.append(el);return el;}
+  async function showOnlineObservation(){
+    const room=state.room,panel=onlinePanel('会場の様子・発言');
+    onlineText(panel,'p','人間 '+room.humanCount+'人 ／ CPU '+room.cpuCount+'人');
+    const list=document.createElement('div');panel.append(list);
+    for(let i=0;i<room.cpuCount;i++){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#CPU-'+String(i+1).padStart(2,'0')+'（CPU）');onlineText(row,'p',['周囲を静かに見渡している。','腕を組んで考えている。','他の参加者の反応を待っている。'][i%3]);list.append(row);}
+    try{
+      const data=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);
+      if(state.room!==room||state.modal?.kind!=='online-panel')return;
+      for(const op of data.opinions){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#'+op.participant+' ／ '+(['赤','青','棄権'][op.declaration]||'不明')+'を表明');if(op.body.trim())onlineText(row,'p',op.body);
+        const reason=document.createElement('select');for(const [v,label] of [['abuse','不適切な表現'],['personal_info','個人情報'],['spam','スパム'],['other','その他']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label;reason.append(opt);}row.append(reason);
+        const report=onlineText(row,'button','通報');report.onclick=async()=>{report.disabled=true;try{await humanityRequest('humanity/report',{roomId:room.serverRoomId,id:op.id,reason:reason.value});report.textContent='通報済み';}catch{report.textContent='通報失敗・再試行';report.disabled=false;}};list.append(row);}
+    }catch{onlineText(list,'p','発言の取得に失敗しました。');}
+  }
+  function showOnlineDeclaration(){
+    const room=state.room,panel=onlinePanel('色を表明する');onlineText(panel,'p','色は即時公開。コメント（任意・50文字以内）は運営の承認後に公開されます。');
+    const input=document.createElement('textarea');input.maxLength=50;input.placeholder='コメント（任意）';panel.append(input);
+    const status=onlineText(panel,'p','');for(const [choice,label] of ['赤','青','棄権'].entries()){const button=onlineText(panel,'button',label+'を表明');button.onclick=async()=>{if(humanityBusy)return;humanityBusy=true;try{await humanityRequest('humanity/opinions',{roomId:room.serverRoomId,choice,text:input.value});if(state.room===room&&state.modal?.kind==='online-panel')showOnlineObservation();}catch{status.textContent='送信できませんでした。入力や通信を確認してください。';}finally{humanityBusy=false;}};}
+  }
+  async function resetOnlineTestVotes(){
+    if(!ALLOW_TEST_CPU||!HUMANITY_SERVER_ENABLED)return;
+    if(!confirm('このブラウザのオンラインテスト票のみリセットしますか？'))return;
+    try{await humanityRequest('session',{});await humanityRequest('debug/reset-votes',{});for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rb-server-result-'))localStorage.removeItem(k);}alert('テスト票をリセットしました。');}catch{alert('リセットに失敗しました。');}
+  }

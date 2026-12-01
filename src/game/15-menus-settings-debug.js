@@ -112,6 +112,7 @@
     $('#debugKiller').onclick=()=>startDebug({cpu:true,mode:-1,venue:'hospital',forceKiller:true,abstain:null,babies:false,monitor:'votes'});
     $('#debugHacker').onclick=()=>startDebug({cpu:true,mode:3,venue:'room',hackerLevel:Number(val('dh')),babies:false,monitor:'none'});
     $('#debugBack').onclick=showSettings;
+    if(HUMANITY_SERVER_ENABLED){const b=document.createElement('button');b.textContent='自分のオンライン投票をリセット';b.className='observe-btn';b.onclick=resetOnlineTestVotes;$('#debugBack').before(b);}
     $('#debugEnter').onclick=()=>{const rule=val('dr'),black=false;startDebug({cpu:val('dc')==='yes',venue:val('dv'),mode:Number(val('dm')),black,rule:rule==='random'?null:Number(rule),abstain:opt(val('da')),babies:bool(val('dy')),merciless:bool(val('dmerc')),monitor:opt(val('dt'))});};
   }
   function showFeedback(){
