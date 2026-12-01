@@ -1,3 +1,4 @@
+import { stagingAuth } from './staging-auth.mjs';
 import { pickHumanityRoom,humanityResult } from './matching.mjs';
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 class ApiError extends Error { constructor(status,message){super(message);this.status=status;} }
@@ -83,7 +84,14 @@ export async function api(req,env){
  fail(404,'not_found');
 }
 export default {async fetch(req,env){
+ if(env.STAGING_AUTH_REQUIRED==='true'){
+  const denied=await stagingAuth(req,env);if(denied)return denied;
+ }
  const path=new URL(req.url).pathname;
- if(!path.startsWith('/api/'))return env.ASSETS.fetch(req);
+ if(!path.startsWith('/api/')){
+  const asset=await env.ASSETS.fetch(req);
+  if(env.STAGING_AUTH_REQUIRED!=='true')return asset;
+  const response=new Response(asset.body,asset);response.headers.set('Cache-Control','private, no-store');response.headers.set('X-Robots-Tag','noindex, nofollow');return response;
+ }
  try{return await api(req,env);}catch(e){if(e instanceof ApiError)return json({error:e.message},e.status);return json({error:'internal_error'},500);}
 }};

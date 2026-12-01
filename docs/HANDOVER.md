@@ -61,3 +61,5 @@ index.html は約1.1KBのテンプレートに分離済み。既存のゲーム�
 - 利用者がテストD1を作成。wrangler.test.jsonc にテスト接続設定を追加。初期SQLはD1コンソールで手動適用済み（8テーブル、トリガー、初期ルームを確認）。Wranglerの適用履歴には未登録。Workers接続検証は未実施。Cookieのプレフィックス切り出し位置を修正。手順は docs/ONLINE.md。
 
 - テストWorkerのビルド設定を feature/online-foundation に変更済み（利用者の画面で確認）。初回 main ビルドは設定ファイル不在で失敗。テストブランチの再ビルドを起動するため本記録をコミット。デプロイ結果は未確認。ONLINE_ENABLED=false、公開URL無効を維持し、本番設定を変更しない。
+
+- テストWorkerのデプロイ成功（7ad79a8c）とDBバインディング設定を利用者画面で確認。Zero Trustの課金同意を避けるためテスト専用Basic認証を追加。全リクエストをWorker経由に変更。秘密設定、認証版デプロイ、ドメイン追加、実機認証検証は未実施。ONLINE_ENABLED=false を維持。

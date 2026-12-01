@@ -25,3 +25,6 @@ npx wrangler d1 execute red-and-blue-test --remote --config wrangler.test.jsonc 
 
 ## テストDBの構築確認（2026-12-01）
 利用者のD1コンソールでゲーム用8テーブル、count_vote トリガー、rooms の id=1 / kind=humanity / vote_count=0 を確認済み。ダッシュボードから初期SQLを手動適用した。Workersのデプロイ、DBバインディング実接続、API動作は未確認。本番WorkerにテストDBを接続しない。
+
+## テスト環境の認証
+Zero Trust の超過課金同意を避け、テスト専用 Basic 認証を追加。wrangler.test.jsonc は assets.run_worker_first=true と STAGING_AUTH_REQUIRED=true を指定。全静的アセットとAPIに認証を要求し、秘密値がない場合は503。STAGING_USERNAME と STAGING_PASSWORD（ASCII、24文字以上のランダム値）はテストWorkerのランタイム Secret に登録する。GitHubへ保存しない。HTTPSのみ使用。ドメイン追加は認証版デプロイと秘密設定の後。未認証401、誤パスワード401、正しい認証、静的アセットとAPIの保護を実機確認する。二段階認証は未実装。ONLINE_ENABLED=false は維持。テストコードを追加したが実行未確認。
