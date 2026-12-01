@@ -32,12 +32,14 @@ async function player(req,db){
 async function membership(db,r,p){
  if(!await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())fail(403,'not_member');
 }
-async function result(db,r,p){
+async function result(db,r,p,attempt){
  // A single SELECT provides a consistent snapshot of human votes and membership.
  const row=await db.prepare("SELECT (SELECT COUNT(*) FROM votes WHERE room_id=? AND choice=0) AS red,(SELECT COUNT(*) FROM votes WHERE room_id=? AND choice=1) AS blue,(SELECT COUNT(*) FROM votes WHERE room_id=? AND choice=2) AS abstain,(SELECT choice FROM votes WHERE room_id=? AND player_id=?) AS choice,(SELECT COUNT(*) FROM memberships WHERE room_id=?) AS humans").bind(r,r,r,r,p,r).first();
  const mixed=combineVotes(r,[row.red,row.blue,row.abstain]);
  const info={roomId:r,participantCount:row.humans+mixed.cpuCount,humanCount:row.humans,cpuCount:mixed.cpuCount,humanVoteCount:mixed.humanVoteCount};
- return row.choice!==null?{...info,choice:row.choice,counts:mixed.counts,humanCounts:mixed.humanCounts,cpuCounts:mixed.cpuCounts,...humanityResult(mixed.counts,row.choice)}:{...info,voteCount:mixed.humanVoteCount+mixed.cpuCount};
+ const marker=await db.prepare('SELECT count FROM rate_limits WHERE key=? AND window=0').bind('attempt:'+p+':'+r).first();
+ const completed=Number.isSafeInteger(attempt)&&attempt>0&&marker?.count===-attempt;
+ return completed&&row.choice!==null?{...info,choice:row.choice,counts:mixed.counts,humanCounts:mixed.humanCounts,cpuCounts:mixed.cpuCounts,...humanityResult(mixed.counts,row.choice)}:{...info,voteCount:mixed.humanVoteCount+mixed.cpuCount};
 }
 function profile(b){
  const optional=(v,allowed)=>{if(v==null||v==='')return null;if(!allowed.includes(v))fail(400,'invalid_profile');return v;};
@@ -68,41 +70,69 @@ export async function api(req,env){
  if(path==='/api/humanity/join'&&method==='POST'){
   const b=await body(req),[age,gender,portrait]=profile(b);
   await ensureInitialRooms(db);
-  // Reuse an unvoted membership; a completed participant may not vote twice in the same room.
-  const existing=await db.prepare('SELECT room_id FROM memberships WHERE player_id=? AND NOT EXISTS(SELECT 1 FROM votes WHERE votes.room_id=memberships.room_id AND votes.player_id=memberships.player_id) ORDER BY joined_at DESC LIMIT 1').bind(p).first();
-  if(existing)return json({roomId:existing.room_id});
-  const rooms=(await db.prepare('SELECT id,vote_count FROM rooms WHERE kind=? AND NOT EXISTS(SELECT 1 FROM memberships WHERE room_id=rooms.id AND player_id=?) ORDER BY id LIMIT 1000').bind('humanity',p).all()).results;
-  let r=rooms.find(room=>room.id<=10)?.id??pickHumanityRoom(rooms);
-  if(r===null){
-   // Atomic conditional creation: do not create a new room while an under-1000 room exists.
+  // One active attempt per anonymous player; reload resumes it.
+  const prefix='attempt:'+p+':';
+  const active=()=>db.prepare("SELECT m.room_id AS roomId,a.count AS attempt FROM memberships m JOIN rate_limits a ON a.key=?||m.room_id AND a.window=0 WHERE m.player_id=? AND a.count>0 LIMIT 1").bind(prefix,p).first();
+  const existing=await active();if(existing)return json(existing);
+  const rooms=(await db.prepare("SELECT id,vote_count FROM rooms WHERE kind='humanity' ORDER BY id LIMIT 1000").all()).results;
+  let r=rooms.every(x=>x.vote_count<1000)?rooms[Math.floor(Math.random()*rooms.length)]?.id:pickHumanityRoom(rooms);
+  if(r==null){
    const made=await db.prepare("INSERT INTO rooms(kind,created_at) SELECT 'humanity',? WHERE NOT EXISTS(SELECT 1 FROM rooms WHERE kind='humanity' AND vote_count<1000) RETURNING id").bind(now()).first();
-   r=made?.id??(await db.prepare("SELECT id FROM rooms WHERE kind='humanity' AND vote_count<1000 ORDER BY id LIMIT 1").first())?.id;
+   r=made?.id??(await db.prepare("SELECT id FROM rooms WHERE kind='humanity' AND vote_count<1000 ORDER BY RANDOM() LIMIT 1").first())?.id;
    if(!r)fail(409,'retry_join');
-   if(await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())fail(409,'no_unplayed_room');
   }
-  await db.prepare('INSERT OR IGNORE INTO memberships(room_id,player_id,joined_at,age,gender,portrait_id) VALUES(?,?,?,?,?,?)').bind(r,p,now(),age,gender,portrait).run();
-  return json({roomId:r},201);
+  await db.batch([
+   db.prepare("INSERT OR IGNORE INTO memberships(room_id,player_id,joined_at,age,gender,portrait_id) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM rate_limits WHERE window=0 AND key LIKE ? AND count>0)").bind(r,p,now(),age,gender,portrait,prefix+'%'),
+   db.prepare("INSERT INTO rate_limits(key,window,count) SELECT ?,0,1 WHERE NOT EXISTS(SELECT 1 FROM rate_limits WHERE window=0 AND key LIKE ? AND count>0) ON CONFLICT(key,window) DO UPDATE SET count=abs(count)+1 WHERE count<0").bind(prefix+r,prefix+'%')
+  ]);
+  const joined=await active();if(!joined)fail(409,'retry_join');
+  return json(joined,201);
  }
  if(path==='/api/humanity/result'&&method==='GET'){
-  const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);return json(await result(db,r,p));
+  const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);return json(await result(db,r,p,Number(url.searchParams.get('attempt'))));
  }
  if(path==='/api/humanity/vote'&&method==='POST'){
   const b=await body(req),r=roomId(b.roomId);if(!choices.includes(b.choice))fail(400,'invalid_choice');await membership(db,r,p);
   const text=b.text===undefined?'':b.text;
   if(typeof text!=='string'||Array.from(text).length>50||/[\u0000-\u001f\u007f]/u.test(text))fail(400,'invalid_opinion');
   const comment=text.trim();
-  const insert=db.prepare('INSERT OR IGNORE INTO votes(room_id,player_id,choice,created_at) VALUES(?,?,?,?)').bind(r,p,b.choice,now());
-  if(comment){
-   // Batch is atomic. Insert the pending comment only if no vote exists yet.
-   await db.batch([db.prepare('INSERT INTO opinions(id,room_id,player_id,declaration,body,created_at,hidden) SELECT ?,?,?,NULL,?,?,1 WHERE NOT EXISTS(SELECT 1 FROM votes WHERE room_id=? AND player_id=?)').bind(crypto.randomUUID(),r,p,comment,now(),r,p),insert]);
-  }else await insert.run();
-  return json(await result(db,r,p));
+  const attempt=b.attempt,key='attempt:'+p+':'+r;
+  if(!Number.isSafeInteger(attempt)||attempt<1)fail(409,'reload_required');
+  const marker=await db.prepare('SELECT count FROM rate_limits WHERE key=? AND window=0').bind(key).first();
+  if(marker?.count===-attempt)return json(await result(db,r,p,attempt));
+  if(marker?.count!==attempt)fail(409,'attempt_expired');
+  const guard='EXISTS(SELECT 1 FROM rate_limits WHERE key=? AND window=0 AND count=?)';
+  const statements=[];
+  if(comment)statements.push(db.prepare('INSERT INTO opinions(id,room_id,player_id,declaration,body,created_at,hidden) SELECT ?,?,?,NULL,?,?,1 WHERE '+guard).bind(crypto.randomUUID(),r,p,comment,now(),key,attempt));
+  statements.push(db.prepare('INSERT INTO votes(room_id,player_id,choice,created_at) SELECT ?,?,?,? WHERE '+guard+' ON CONFLICT(room_id,player_id) DO UPDATE SET choice=excluded.choice,created_at=excluded.created_at').bind(r,p,b.choice,now(),key,attempt));
+  statements.push(db.prepare('UPDATE rate_limits SET count=-count WHERE key=? AND window=0 AND count=?').bind(key,attempt));
+  await db.batch(statements);
+  return json(await result(db,r,p,attempt));
  }
  if(path==='/api/humanity/opinions'&&method==='GET'){
   const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);
-  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant,m.age,m.gender,m.portrait_id AS portraitId FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND (o.declaration IS NOT NULL OR o.hidden=0) AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
+  // Read-only status; the full opinion list is no longer sent to clients.
+  const attempt=Number(url.searchParams.get('attempt'));const used=await db.prepare("SELECT count FROM rate_limits WHERE key=? AND window=0").bind('listen:'+r+':'+attempt+':'+p).first();
+  return json({remaining:Math.max(0,5-(used?.count||0))});
+ }
+ if(path==='/api/humanity/listen'&&method==='POST'){
+  const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);
+  const attempt=b.attempt;if(!Number.isSafeInteger(attempt)||attempt<1)fail(409,'reload_required');
+  const key='listen:'+r+':'+attempt+':'+p;
+  // Permanent per-membership counter; atomic cap even across tabs or reloads.
+  const used=await db.prepare("INSERT INTO rate_limits(key,window,count) SELECT ?,0,1 WHERE EXISTS(SELECT 1 FROM rate_limits WHERE key=? AND window=0 AND count=?) ON CONFLICT(key,window) DO UPDATE SET count=count+1 WHERE count<5 RETURNING count").bind(key,'attempt:'+p+':'+r,attempt).first();
+  if(!used)fail(409,'listen_unavailable');
+  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body,m.rowid AS participant,m.age,m.gender,m.portrait_id AS portraitId FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND o.player_id<>? AND (o.declaration IS NOT NULL OR (o.hidden=0 AND trim(o.body)<>'')) AND p.blocked=0 AND NOT EXISTS(SELECT 1 FROM opinions newer WHERE newer.room_id=o.room_id AND newer.player_id=o.player_id AND (newer.declaration IS NOT NULL OR (newer.hidden=0 AND trim(newer.body)<>'')) AND (newer.created_at>o.created_at OR (newer.created_at=o.created_at AND newer.id>o.id))) ORDER BY m.rowid LIMIT 1000").bind(r,p).all()).results;
   const snapshot=await db.prepare('SELECT COUNT(*) AS n FROM votes WHERE room_id=?').bind(r).first();
-  return json({opinions:rows,cpu:cpuOpinions(r,snapshot.n)});
+  const cpu=cpuOpinions(r,snapshot.n);
+  const seed=await hash(env.RATE_LIMIT_SALT+':listen:'+r+':'+attempt+':'+p);
+  // Deterministic rotation within each priority group, avoiding repeats while available.
+  const sample=(items,n,offset)=>items.length?Array.from({length:Math.min(n,items.length)},(_,i)=>items[(offset+i)%items.length]):[];
+  const amount=1+(parseInt(seed.slice((used.count-1)*2,used.count*2),16)%2);
+  let offset=0;for(let i=1;i<used.count;i++)offset+=1+(parseInt(seed.slice((i-1)*2,i*2),16)%2);
+  const humans=sample(rows,amount,offset+parseInt(seed.slice(10,18),16));
+  const bots=sample(cpu,amount-humans.length,Math.max(0,offset-rows.length)+parseInt(seed.slice(18,26),16));
+  return json({opinions:humans,cpu:bots,remaining:5-used.count});
  }
  if(path==='/api/humanity/opinions'&&method==='POST'){
   const b=await body(req),r=roomId(b.roomId);await membership(db,r,p);
@@ -122,7 +152,7 @@ export async function api(req,env){
  }
  if(path==='/api/debug/reset-votes'&&method==='POST'&&env.STAGING_AUTH_REQUIRED==='true'){
   const denied=await stagingAuth(req,env);if(denied)return denied;
-  await db.batch([db.prepare('UPDATE rooms SET vote_count=vote_count-1 WHERE id IN (SELECT room_id FROM votes WHERE player_id=?)').bind(p),db.prepare('DELETE FROM votes WHERE player_id=?').bind(p)]);
+  await db.batch([db.prepare('UPDATE rooms SET vote_count=vote_count-1 WHERE id IN (SELECT room_id FROM votes WHERE player_id=?)').bind(p),db.prepare('DELETE FROM votes WHERE player_id=?').bind(p),db.prepare("DELETE FROM rate_limits WHERE window=0 AND (key LIKE ? OR key LIKE ?)").bind('listen:%:'+p,'attempt:'+p+':%')]);
   return json({ok:true});
  }
  fail(404,'not_found');

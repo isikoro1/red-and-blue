@@ -24,7 +24,7 @@
   function serverHumanityRoom(data){
     if(!Number.isSafeInteger(data.roomId)||data.roomId<1||!Number.isSafeInteger(data.participantCount)||data.participantCount<1)throw Error('invalid_room');
     const venue=venues.find(v=>v.key==='void');
-    return {serverRoomId:data.roomId,roomId:'∞-'+String(data.roomId).padStart(3,'0'),key:'server-humanity-'+data.roomId,gameName:'全人類（オンライン）',venue,rule:originalRule,unlimited:true,participantCount:data.participantCount,humanCount:data.humanCount,cpuCount:data.cpuCount,actionLimit:10,people:[],opinions:[],counts:[0,0,0],unseenCpuCounts:[0,0,0],black:false,blackMode:false,abstainRule:null,monitor:null,hasBabies:false,secret:false,declarationForbidden:false,useTestCpu:false,playType:'online'};
+    return {serverRoomId:data.roomId,roomId:'∞-'+String(data.roomId).padStart(3,'0'),key:'server-humanity-'+data.roomId,gameName:'全人類（オンライン）',venue,rule:originalRule,unlimited:true,participantCount:data.participantCount,humanCount:data.humanCount,cpuCount:data.cpuCount,actionLimit:5,listenRemaining:5,people:[],opinions:[],counts:[0,0,0],unseenCpuCounts:[0,0,0],black:false,blackMode:false,abstainRule:null,monitor:null,hasBabies:false,secret:false,declarationForbidden:false,useTestCpu:false,playType:'online'};
   }
   async function startServerHumanity(){
     if(humanityBusy)return;
@@ -32,9 +32,13 @@
     try{
       await humanityRequest('session',{});
       const joined=await humanityRequest('humanity/join',playerProfile);
-      const data=await humanityRequest('humanity/result?roomId='+joined.roomId);
+      const data=await humanityRequest('humanity/result?roomId='+joined.roomId+'&attempt='+joined.attempt);
       if(Number.isInteger(data.choice))throw Error('no_unplayed_room');
-      state.room=serverHumanityRoom(data);
+      if(!Number.isSafeInteger(joined.attempt)||joined.attempt<1)throw Error('invalid_attempt');
+      state.room=serverHumanityRoom(data);state.room.attempt=joined.attempt;
+      const listening=await humanityRequest('humanity/opinions?roomId='+joined.roomId+'&attempt='+joined.attempt);
+      state.room.listenRemaining=Number.isInteger(listening.remaining)?listening.remaining:5;
+      humanityBusy=false; // Connection is complete before the initial render.
       initializeRoom();
     }catch(error){
       if(error.message==='no_unplayed_room'){
@@ -50,7 +54,7 @@
     state.room.counts=data.counts.slice();state.room.participantCount=data.participantCount;state.room.humanCount=data.humanCount;state.room.cpuCount=data.cpuCount;
     state.result={choice,counts:data.counts.slice(),total:data.total,alive:data.alive,survivors:data.survivors,remainingActions:0,profile:{...playerProfile},speech:'',humanVoteCount:data.humanVoteCount,cpuCount:data.cpuCount,reason:'サーバー集計による判定（人間 '+data.humanVoteCount+'票／CPU '+data.cpuCount+'票）。'};
     // Recovering an already-submitted vote must not unlock progress repeatedly.
-    const key='rb-server-result-'+data.roomId;
+    const key='rb-server-result-'+data.roomId+'-'+state.room.attempt;
     try{if(localStorage.getItem(key))state.result.recorded=true;else{recordResult();localStorage.setItem(key,'1');}}catch{}
     state.statusBadge='結果';state.statusTitle='投票完了';state.statusSpeaker=choice===2?null:'あなた / '+labels[choice]+'を選択';state.statusText=state.result.reason;
     closeModal();render();
@@ -58,7 +62,7 @@
   async function submitServerHumanity(choice,draft=''){
     if(humanityBusy||state.result)return;
     humanityBusy=true;humanityWaiting('投票を送信中');
-    try{applyServerHumanityResult(await humanityRequest('humanity/vote',{roomId:state.room.serverRoomId,choice,text:String(draft||'').trim()}));}
+    try{applyServerHumanityResult(await humanityRequest('humanity/vote',{roomId:state.room.serverRoomId,attempt:state.room.attempt,choice,text:String(draft||'').trim()}));}
     catch{humanityError('投票結果を取得できませんでした。同じ部屋への再送は重複集計されません。',()=>submitServerHumanity(choice,draft),()=>{closeModal();render();});}
     finally{humanityBusy=false;}
   }
@@ -106,21 +110,53 @@
     document.body.append(dialog);dialog.showModal();reason.focus();
   }
   async function showOnlineObservation(){
-    const room=state.room,panel=onlinePanel('会場の様子・発言');
-    onlineText(panel,'p','人間 '+room.humanCount+'人 ／ CPU '+room.cpuCount+'人');
+    const room=state.room;
+    if(humanityBusy||state.result||room.listenRemaining<=0)return;
+    humanityBusy=true;
+    const panel=onlinePanel('意見を聞く');
+    const status=onlineText(panel,'p','参加者の意見を聞いています…');status.setAttribute('role','status');
     const list=document.createElement('div');panel.append(list);
     try{
-      const data=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);
-      if(state.room!==room||state.modal?.kind!=='online-panel'||!panel.contains(list))return;
+      const data=await humanityRequest('humanity/listen',{roomId:room.serverRoomId,attempt:room.attempt});
+      if(state.room!==room)return;
+      room.listenRemaining=data.remaining;
+      if(state.modal?.kind!=='online-panel'||!panel.contains(list)){if(!state.result&&!state.modal)render();return;}
+      status.textContent='残り '+room.listenRemaining+' 回';
       for(const op of data.opinions){const row=onlineParticipantCard(op,false);
         const report=onlineText(row,'button','通報');report.className='ghost online-report-trigger';report.setAttribute('aria-label','参加者 #'+op.participant+' の投稿を通報');report.onclick=()=>showOnlineReport(room,op,report);list.append(row);}
       for(const op of data.cpu)list.append(onlineParticipantCard(op,true));
-    }catch{onlineText(list,'p','発言の取得に失敗しました。');}
+      if(!data.opinions.length&&!data.cpu.length)onlineText(list,'p','聞ける意見はありませんでした。');
+    }catch{
+      if(state.room===room){try{const info=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId+'&attempt='+room.attempt);room.listenRemaining=info.remaining;}catch{}}
+      if(panel.contains(list))status.textContent='意見を取得できませんでした。戻って再試行してください。';
+    }finally{humanityBusy=false;if(state.room===room&&!state.result&&!state.modal)render();}
+  }
+  async function postOnlineDeclaration(room,choice,text){
+    if(humanityBusy||state.result||state.room!==room||!room.serverRoomId)throw Error('declaration_unavailable');
+    const issue=speechIssue(text);if(issue)throw Error(issue);
+    humanityBusy=true;
+    try{
+      await humanityRequest('humanity/opinions',{roomId:room.serverRoomId,choice,text});
+      if(state.room===room&&!state.result)state.playerDeclaration={choice,text};
+    }finally{humanityBusy=false;}
   }
   function showOnlineDeclaration(){
-    const room=state.room,panel=onlinePanel('色を表明する');onlineText(panel,'p','色は即時公開。コメント（任意・50文字以内）は運営の承認後に公開されます。');
-    const input=document.createElement('textarea');input.maxLength=50;input.placeholder='コメント（任意）';panel.append(input);
-    const status=onlineText(panel,'p','');for(const [choice,label] of ['赤','青','棄権'].entries()){const button=onlineText(panel,'button',label+'を表明');button.onclick=async()=>{if(humanityBusy)return;humanityBusy=true;try{await humanityRequest('humanity/opinions',{roomId:room.serverRoomId,choice,text:input.value});if(state.room===room&&state.modal?.kind==='online-panel')showOnlineObservation();}catch{status.textContent='送信できませんでした。入力や通信を確認してください。';}finally{humanityBusy=false;}};}
+    const room=state.room,panel=onlinePanel('色を表明する');
+    onlineText(panel,'p','表明だけでは投票は確定しません。色はすぐ公開され、コメント（任意・50文字以内）は承認後に公開されます。');
+    const input=document.createElement('textarea');input.maxLength=100;input.placeholder='コメント（任意）';input.setAttribute('aria-label','表明コメント');panel.append(input);
+    const status=onlineText(panel,'p','');status.setAttribute('role','status');
+    const actions=document.createElement('div');actions.className='online-declare-actions';panel.append(actions);
+    const buttons=[];
+    input.oninput=()=>{input.value=Array.from(input.value).slice(0,50).join('');status.textContent=speechIssue(input.value);for(const b of buttons)b.disabled=!!status.textContent||humanityBusy;};
+    for(const [choice,label] of ['赤','青','棄権'].entries()){
+      const button=onlineText(actions,'button',label+'を表明');button.className='ghost';buttons.push(button);
+      button.onclick=async()=>{if(humanityBusy||speechIssue(input.value))return;input.disabled=true;buttons.forEach(b=>b.disabled=true);status.textContent='表明を送信中…';
+        try{await postOnlineDeclaration(room,choice,input.value.trim());if(state.room===room&&panel.contains(input)&&state.modal?.kind==='online-panel'){closeModal();render();}}
+        catch{status.textContent='送信できませんでした。入力や通信を確認してください。';}
+        finally{if(panel.contains(input)){input.disabled=false;buttons.forEach(b=>b.disabled=!!speechIssue(input.value));}}
+      };
+    }
+    input.oninput();
   }
   async function resetOnlineTestVotes(){
     if(!ALLOW_TEST_CPU||!HUMANITY_SERVER_ENABLED)return;
