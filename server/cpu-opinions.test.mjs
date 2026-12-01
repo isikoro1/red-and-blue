@@ -2,5 +2,5 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cpuOpinions} from './cpu-opinions.mjs';
 import {cpuVotes} from './cpu-backfill.mjs';
-test('stable public CPU opinions, no private vote field',()=>{for(let r=1;r<=10;r++){const a=cpuOpinions(r,0);assert.equal(a.length,10);assert.deepEqual(cpuOpinions(r,3),a.slice(0,7));assert.equal(cpuOpinions(r,10).length,0);for(const op of a)assert.deepEqual(Object.keys(op),['participant','declaration','body']);}});
+test('stable public CPU opinions, no private vote field',()=>{for(let r=1;r<=10;r++){const a=cpuOpinions(r,0);assert.equal(a.length,10);assert.deepEqual(cpuOpinions(r,3),a.slice(0,7));assert.equal(cpuOpinions(r,10).length,0);for(const op of a)assert.deepEqual(Object.keys(op),['participant','declaration','body','age','gender','portraitSeed','flavor']);}});
 test('variety and misleading declarations',()=>{const all=Array.from({length:10},(_,i)=>cpuOpinions(i+1,0)).flat();assert.ok(all.some(o=>o.declaration===null));assert.ok(all.some(o=>o.declaration===0));assert.ok(all.some(o=>o.declaration===1));assert.ok(all.some((o,i)=>o.declaration!==null&&o.declaration!==cpuVotes(Math.floor(i/10)+1,0)[i%10]));});

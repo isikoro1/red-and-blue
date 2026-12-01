@@ -69,6 +69,23 @@
     const close=document.createElement('button');close.className='ghost';close.textContent='戻る';close.onclick=()=>{closeModal();render();};panel.append(close);return panel;
   }
   function onlineText(panel,tag,value){const el=document.createElement(tag);el.textContent=String(value);panel.append(el);return el;}
+  function onlineParticipantCard(op,cpu){
+    const row=document.createElement('div');row.className='opinion-card';
+    const line=document.createElement('div');line.className='portrait-line';
+    const age=['幼年','若年','中年','高齢','老年'].includes(op.age)?op.age:'';
+    const gender=['男性','女性'].includes(op.gender)?op.gender:'';
+    const label=age&&gender?age+'の'+gender:[age,gender].filter(Boolean).join('・')||'プロフィール未設定';
+    const who={portraitSeed:cpu&&Number.isFinite(op.portraitSeed)?Math.max(0,Math.min(.999999,op.portraitSeed)):((Number(op.participant)||0)*.61803398875)%1};
+    if(typeof op.portraitId==='string'&&/^(young|middle|old|senior)-[mf]:[0-9]{1,2}$/.test(op.portraitId))who.portraitId=op.portraitId;
+    const img=document.createElement('img');img.className='portrait';img.src=portraitFor(who,label);img.alt=label+'のイメージ画像';img.loading='lazy';line.append(img);
+    const details=document.createElement('div');line.append(details);row.append(line);
+    onlineText(details,'strong',(cpu?'#CPU-'+String(op.participant).padStart(2,'0')+'（CPU）':'#'+op.participant)+' '+label);
+    const tag=onlineText(details,'p',op.declaration===null?(cpu?'未表明':'意見'):(['赤','青','棄権'][op.declaration]||'不明')+'を表明');
+    if(op.declaration===0||op.declaration===1)tag.style.color=op.declaration===0?'#f04b57':'#4c84ff';
+    if(cpu&&op.flavor){const flavor=onlineText(details,'p','（'+op.flavor+'）');flavor.className='muted';}
+    if(typeof op.body==='string'&&op.body.trim())onlineText(details,'p',op.body);
+    return row;
+  }
   async function showOnlineObservation(){
     const room=state.room,panel=onlinePanel('会場の様子・発言');
     onlineText(panel,'p','人間 '+room.humanCount+'人 ／ CPU '+room.cpuCount+'人');
@@ -76,10 +93,10 @@
     try{
       const data=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);
       if(state.room!==room||state.modal?.kind!=='online-panel'||!panel.contains(list))return;
-      for(const op of data.opinions){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#'+op.participant+' ／ '+(op.declaration===null?'意見':(['赤','青','棄権'][op.declaration]||'不明')+'を表明'));if(op.body.trim())onlineText(row,'p',op.body);
+      for(const op of data.opinions){const row=onlineParticipantCard(op,false);
         const reason=document.createElement('select');for(const [v,label] of [['abuse','不適切な表現'],['personal_info','個人情報'],['spam','スパム'],['other','その他']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label;reason.append(opt);}row.append(reason);
         const report=onlineText(row,'button','通報');report.onclick=async()=>{report.disabled=true;try{await humanityRequest('humanity/report',{roomId:room.serverRoomId,id:op.id,reason:reason.value});report.textContent='通報済み';}catch{report.textContent='通報失敗・再試行';report.disabled=false;}};list.append(row);}
-      for(const op of data.cpu){const row=document.createElement('div');row.className='panel';onlineText(row,'strong','#CPU-'+String(op.participant).padStart(2,'0')+'（CPU）');const tag=onlineText(row,'p',op.declaration===null?'未表明':(['赤','青'][op.declaration]+'を表明'));if(op.declaration!==null)tag.style.color=op.declaration===0?'#f04b57':'#4c84ff';onlineText(row,'p',op.body);list.append(row);}
+      for(const op of data.cpu)list.append(onlineParticipantCard(op,true));
     }catch{onlineText(list,'p','発言の取得に失敗しました。');}
   }
   function showOnlineDeclaration(){

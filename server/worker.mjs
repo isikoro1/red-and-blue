@@ -99,7 +99,7 @@ export async function api(req,env){
  }
  if(path==='/api/humanity/opinions'&&method==='GET'){
   const r=roomId(Number(url.searchParams.get('roomId')));await membership(db,r,p);
-  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND (o.declaration IS NOT NULL OR o.hidden=0) AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
+  const rows=(await db.prepare("SELECT o.id,o.declaration,CASE WHEN o.hidden=0 THEN o.body ELSE '' END AS body, m.rowid AS participant,m.age,m.gender,m.portrait_id AS portraitId FROM opinions o JOIN memberships m ON m.room_id=o.room_id AND m.player_id=o.player_id JOIN players p ON p.id=o.player_id WHERE o.room_id=? AND (o.declaration IS NOT NULL OR o.hidden=0) AND p.blocked=0 ORDER BY o.created_at DESC,o.id DESC LIMIT 50").bind(r).all()).results;
   const snapshot=await db.prepare('SELECT COUNT(*) AS n FROM votes WHERE room_id=?').bind(r).first();
   return json({opinions:rows,cpu:cpuOpinions(r,snapshot.n)});
  }

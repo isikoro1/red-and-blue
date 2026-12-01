@@ -12,6 +12,11 @@ export function cpuOpinions(roomId,humanVotes){
   const declared=random()<.75;
   const declaration=declared?(random()<.20?1-choice:choice):null;
   const pool=declared?comments[declaration]:undecided;
-  return {participant:i+1,declaration,body:pool[Math.floor(random()*pool.length)]};
+  const body=pool[Math.floor(random()*pool.length)];
+  const age=['若年','若年','中年','中年','高齢','老年','幼年'][Math.floor(random()*7)];
+  const gender=random()<.5?'男性':'女性';
+  const attitudes=['周囲の参加者の顔を順番に見ている。','小さく息を吐き、ボタンを見つめている。','腕を組み、他の発言に耳を傾けている。','落ち着かない様子で視線を泳がせている。','口元を引き締めて考え込んでいる。','少し離れた場所から静かに様子をうかがっている。','何か言いかけて、口を閉じた。','手を握りしめている。'];
+  const flavor=attitudes[Math.floor(random()*attitudes.length)];
+  return {participant:i+1,declaration,body,age,gender,portraitSeed:random(),flavor};
  });
 }
