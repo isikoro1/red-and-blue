@@ -1,5 +1,5 @@
 import { assemble } from './assemble.mjs';
-import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
 
@@ -13,6 +13,7 @@ function replaceOnce(from, to) {
   html = html.replace(from, () => to);
 }
 if (!test) {
+  replaceOnce('SURVIVAL EXPERIMENT · 動作検証版', 'SURVIVAL EXPERIMENT');
   replaceOnce('const ALLOW_TEST_CPU = true;', 'const ALLOW_TEST_CPU = false;');
   const fixture = html.match(/const fixtureVotes = \[[^\n]*\];/);
   if (!fixture) throw new Error('Fixture records not found');
