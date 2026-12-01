@@ -1,0 +1,7 @@
+{
+  "name": "red-and-blue",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./dist"
+  }
+}
