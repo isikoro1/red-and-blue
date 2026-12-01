@@ -1,4 +1,4 @@
-  // The build enables this only for staging. Never fall back to fictional votes.
+  // Release and staging use the server. Never fall back to fictional votes.
   const HUMANITY_SERVER_ENABLED = false;
   let humanityBusy=false;
   async function humanityRequest(path,data){

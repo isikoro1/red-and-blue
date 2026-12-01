@@ -12,7 +12,7 @@ function replaceOnce(from, to) {
   if (html.split(from).length !== 2) throw new Error('Expected one match: ' + from.slice(0, 100));
   html = html.replace(from, () => to);
 }
-if (test) {
+{
   replaceOnce('const HUMANITY_SERVER_ENABLED = false;', 'const HUMANITY_SERVER_ENABLED = true;');
   replaceOnce("connect-src 'none'", "connect-src 'self'");
 }
@@ -26,7 +26,6 @@ if (!test) {
   const end = html.indexOf('  function showFeedback(){', start);
   if (start < 0 || end <= start) throw new Error('Debug function boundaries missing');
   html = html.slice(0,start) + '  function showSoundTest(){} function showCatalog(){} function showDebug(){} function startDebug(){}\n' + html.slice(end);
-  replaceOnce('>オンライン</button><button id="playSolo"', ' disabled>オンライン（準備中）</button><button id="playSolo"');
 }
 const cssStart = html.indexOf('<style>'), cssEnd = html.indexOf('</style>',cssStart);
 if(cssStart < 0 || cssEnd < 0) throw new Error('Styles missing');

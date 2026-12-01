@@ -208,3 +208,6 @@ HTML変更後は全インラインスクリプトのSHA-256を再計算し、CSP
 
 ## オンライン人物表示の復旧
 CPUに安定した年代・性別・画像選択用seed・仕草を付与。既存portraitForとportrait-lineを再利用。人間の投稿は登録済み任意プロフィールのみ表示し、未指定は不明扱い。実票・嘘フラグ・未承認本文は返さない。DOM textContentと既存の画像アセットのみ使用。既存DB変更不要。CPU発言分布は維持。単体テストの期待フィールド更新、ビルド・実機未確認。
+
+## オンラインMVP公開（2026-12-01）
+本番D1の8テーブル・本番Workerデプロイ・healthのdatabase=true/sessionConfigured=trueを利用者画面で確認。公開ビルドのサーバー接続とCSP connect-src selfを有効化し、デバッグ・fixture無効を維持。本番オンラインフラグをtrueに設定、Secret欠落時はAPI停止、本番debug APIは認証前に404。CPU票は既存の決定的生成方式を維持（公開ソースから推測可能）。11回目以降の再入室は未実装。コメントの承認はD1で管理。公開前レビューではバインドSQL、承認待ち本文除外、textContentを確認。ブラウザXSS・D1統合・本番回帰は未実施。緊急時は本番WorkerのONLINE_ENABLED=falseに戻す（再デプロイ時はwrangler設定も戻す）。

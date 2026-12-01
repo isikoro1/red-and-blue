@@ -55,3 +55,6 @@ CPUに安定した年代・性別・画像選択用seed・仕草を付与。既�
 
 ## 本番D1接続準備（未公開）
 本番用 red-and-blue-prod の作成を利用者確認。wrangler.jsonc に独立DB binding と Worker entrypoint を設定。ONLINE_ENABLED=false、本番ビルドのオンラインUI無効を維持。main 未マージ。初期SQL、RATE_LIMIT_SALT secret、本番デプロイ、攻撃テストは未実施。テストDBは変更しない。
+
+## オンラインMVP公開（2026-12-01）
+本番D1の8テーブル・本番Workerデプロイ・healthのdatabase=true/sessionConfigured=trueを利用者画面で確認。公開ビルドのサーバー接続とCSP connect-src selfを有効化し、デバッグ・fixture無効を維持。本番オンラインフラグをtrueに設定、Secret欠落時はAPI停止、本番debug APIは認証前に404。CPU票は既存の決定的生成方式を維持（公開ソースから推測可能）。11回目以降の再入室は未実装。コメントの承認はD1で管理。公開前レビューではバインドSQL、承認待ち本文除外、textContentを確認。ブラウザXSS・D1統合・本番回帰は未実施。緊急時は本番WorkerのONLINE_ENABLED=falseに戻す（再デプロイ時はwrangler設定も戻す）。

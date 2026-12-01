@@ -10,7 +10,7 @@
     "run_worker_first": true
   },
   "vars": {
-    "ONLINE_ENABLED": "false",
+    "ONLINE_ENABLED": "true",
     "STAGING_AUTH_REQUIRED": "false"
   },
   "d1_databases": [

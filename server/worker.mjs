@@ -49,9 +49,9 @@ export async function api(req,env){
  if(path==='/api/health'&&method==='GET'){
   let database=false;
   if(db){try{database=!!await db.prepare("SELECT id FROM rooms WHERE kind='humanity' LIMIT 1").first();}catch{}}
-  return json({enabled:env.ONLINE_ENABLED==='true'&&database,database,sessionConfigured:!!env.RATE_LIMIT_SALT});
+  return json({enabled:env.ONLINE_ENABLED==='true'&&database&&!!env.RATE_LIMIT_SALT,database,sessionConfigured:!!env.RATE_LIMIT_SALT});
  }
- if(env.ONLINE_ENABLED!=='true'||!db)fail(503,'online_disabled');
+ if(env.ONLINE_ENABLED!=='true'||!db||!env.RATE_LIMIT_SALT)fail(503,'online_disabled');
  if(!['GET','POST'].includes(method))fail(405,'method_not_allowed');
  if(method==='POST'&&req.headers.get('Origin')!==url.origin)fail(403,'origin_required');
  if(path==='/api/session'&&method==='POST'){
@@ -63,6 +63,7 @@ export async function api(req,env){
   await db.prepare('INSERT INTO players(id,token_hash,created_at) VALUES(?,?,?)').bind(id,await hash(t),now()).run();
   return json({playerId:id},201,{'Set-Cookie':'__Host-rb_session='+t+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000'});
  }
+ if(path.startsWith('/api/debug/')&&env.STAGING_AUTH_REQUIRED!=='true')fail(404,'not_found');
  const p=await player(req,db);await rate(db,'request:'+p,90);
  if(path==='/api/humanity/join'&&method==='POST'){
   const b=await body(req),[age,gender,portrait]=profile(b);
