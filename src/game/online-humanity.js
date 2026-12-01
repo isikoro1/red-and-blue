@@ -5,8 +5,9 @@
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
     try{
       const response=await fetch('/api/'+path,{credentials:'same-origin',cache:'no-store',signal:controller.signal,...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      return await response.json();
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload.error||'HTTP '+response.status);
+      return payload;
     }finally{clearTimeout(timer);}
   }
   function humanityError(message,retry,back){
@@ -32,11 +33,15 @@
       await humanityRequest('session',{});
       const joined=await humanityRequest('humanity/join',playerProfile);
       const data=await humanityRequest('humanity/result?roomId='+joined.roomId);
+      if(Number.isInteger(data.choice))throw Error('no_unplayed_room');
       state.room=serverHumanityRoom(data);
       initializeRoom();
-      if(Number.isInteger(data.choice))applyServerHumanityResult(data);
-    }catch{
-      humanityError('全人類ルームに接続できませんでした。通信を確認してください。',startServerHumanity,showTitle);
+    }catch(error){
+      if(error.message==='no_unplayed_room'){
+        state.modal={kind:'network-error'};$('#overlay').classList.add('show');$('#modal').className='modal';
+        $('#modal').innerHTML='<h3>投票済みです</h3><p>現在参加できる全人類ルームにはすでに投票しています。新しい部屋が開放されるまで再投票できません。</p><button id="humanityBack" class="ghost">タイトルへ戻る</button>';
+        $('#humanityBack').onclick=showTitle;
+      }else humanityError('全人類ルームに接続できませんでした。通信を確認してください。',startServerHumanity,showTitle);
     }finally{humanityBusy=false;}
   }
   function applyServerHumanityResult(data){

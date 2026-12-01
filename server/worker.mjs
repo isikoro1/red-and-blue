@@ -74,7 +74,7 @@ export async function api(req,env){
    const made=await db.prepare("INSERT INTO rooms(kind,created_at) SELECT 'humanity',? WHERE NOT EXISTS(SELECT 1 FROM rooms WHERE kind='humanity' AND vote_count<1000) RETURNING id").bind(now()).first();
    r=made?.id??(await db.prepare("SELECT id FROM rooms WHERE kind='humanity' AND vote_count<1000 ORDER BY id LIMIT 1").first())?.id;
    if(!r)fail(409,'retry_join');
-   if(await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())return json({roomId:r,alreadyJoined:true});
+   if(await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())fail(409,'no_unplayed_room');
   }
   await db.prepare('INSERT OR IGNORE INTO memberships(room_id,player_id,joined_at,age,gender,portrait_id) VALUES(?,?,?,?,?,?)').bind(r,p,now(),age,gender,portrait).run();
   return json({roomId:r},201);
