@@ -37,6 +37,7 @@
       state.room=serverHumanityRoom(data);
       const listening=await humanityRequest('humanity/opinions?roomId='+joined.roomId);
       state.room.listenRemaining=Number.isInteger(listening.remaining)?listening.remaining:5;
+      humanityBusy=false; // Connection is complete before the initial render.
       initializeRoom();
     }catch(error){
       if(error.message==='no_unplayed_room'){
