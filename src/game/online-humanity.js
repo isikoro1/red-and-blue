@@ -154,13 +154,18 @@
     }finally{humanityBusy=false;}
   }
   function showOnlineDeclaration(){
-    const room=state.room,panel=onlinePanel('色を表明する');
-    onlineText(panel,'p','表明だけでは投票は確定しません。色はすぐ公開され、コメント（任意・50文字以内）は承認後に公開されます。');
-    const input=document.createElement('textarea');input.maxLength=100;input.placeholder='コメント（任意）';input.setAttribute('aria-label','表明コメント');panel.append(input);
+    if(humanityBusy||state.result||!state.room?.serverRoomId)return;
+    const room=state.room,panel=onlinePanel('意見を言う');
+    onlineText(panel,'p','赤・青・棄権のいずれかを表明できます。表明と実際の投票は別です。');
+    if(state.playerDeclaration)onlineText(panel,'p','現在の表明：'+declarationLabel(state.playerDeclaration.choice));
+    onlineText(panel,'p','色はすぐ公開され、コメント（任意・50文字以内）は承認後に公開されます。');
+    const input=document.createElement('textarea');input.maxLength=100;input.placeholder='コメント（任意・50文字まで）';input.setAttribute('aria-label','表明コメント');panel.append(input);
+    input.value=state.playerDeclaration?.text||'';
+    const count=onlineText(panel,'p','0 / 50');count.className='count';
     const status=onlineText(panel,'p','');status.setAttribute('role','status');
     const actions=document.createElement('div');actions.className='online-declare-actions';panel.append(actions);
     const buttons=[];
-    input.oninput=()=>{input.value=Array.from(input.value).slice(0,50).join('');status.textContent=speechIssue(input.value);for(const b of buttons)b.disabled=!!status.textContent||humanityBusy;};
+    input.oninput=()=>{input.value=Array.from(input.value).slice(0,50).join('');count.textContent=Array.from(input.value).length+' / 50';status.textContent=speechIssue(input.value);for(const b of buttons)b.disabled=!!status.textContent||humanityBusy;};
     for(const [choice,label] of ['赤','青','棄権'].entries()){
       const button=onlineText(actions,'button',label+'を表明');button.className='ghost';buttons.push(button);
       button.onclick=async()=>{if(humanityBusy||speechIssue(input.value))return;input.disabled=true;buttons.forEach(b=>b.disabled=true);status.textContent='表明を送信中…';
