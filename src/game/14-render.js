@@ -60,6 +60,10 @@
 
     f.classList.toggle('experimental-frame',experimentalLayout);if(experimentalLayout&&!state.result){const content=f.querySelector('.content');const left=document.createElement('aside'),right=document.createElement('aside');left.className=right.className='exp-sidebar';left.innerHTML='<h4>周囲の参加者</h4>'+experimentalRoster(r);right.innerHTML=experimentalSide(r);content.before(left);content.after(right);}
     if(state.animateRule){state.animateRule=false;animateNovel(f.querySelectorAll(' .content>div:first-child>.panel .section-title, .content>div:first-child>.panel .rule-copy, .content>div:first-child>.panel .rule-line'));}
+    if(r.serverRoomId&&!state.result){
+      for(const id of ['observeBtn','discussionBtn','declareBtn','monitorBtn']){const button=$('#'+id);if(button){button.disabled=true;button.title='オンラインでの共有は準備中です';}}
+      const note=document.createElement('p');note.className='muted';note.textContent='オンライン接続中・発言と観察は準備中。投票結果は投票時点の集計です。';f.prepend(note);
+    }
     if($('#inlineOpinion'))bindReactions($('#inlineOpinion'));
     bindVolume();
     bindSettings();

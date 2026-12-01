@@ -34,7 +34,8 @@ async function result(db,r,p){
  const rows=(await db.prepare('SELECT choice,COUNT(*) AS n FROM votes WHERE room_id=? GROUP BY choice').bind(r).all()).results;
  const counts=[0,0,0];for(const row of rows)counts[row.choice]=row.n;
  const vote=await db.prepare('SELECT choice FROM votes WHERE room_id=? AND player_id=?').bind(r,p).first();
- return vote?{roomId:r,counts,choice:vote.choice,...humanityResult(counts,vote.choice)}:{roomId:r,voteCount:counts.reduce((a,b)=>a+b,0)};
+ const participantCount=(await db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE room_id=?').bind(r).first()).n;
+ return vote?{roomId:r,participantCount,counts,choice:vote.choice,...humanityResult(counts,vote.choice)}:{roomId:r,participantCount,voteCount:counts.reduce((a,b)=>a+b,0)};
 }
 function profile(b){
  const optional=(v,allowed)=>{if(v==null||v==='')return null;if(!allowed.includes(v))fail(400,'invalid_profile');return v;};

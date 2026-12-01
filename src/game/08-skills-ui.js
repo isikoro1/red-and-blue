@@ -32,7 +32,7 @@
   function declarationLabel(k){return k===2?'辞退':labels[k];}
   function soloDeclaration(){return mode!==1&&survivalType!=='online';}
   function restrictOpinion(op){if(!op)return;const forbidden=/赤(?!子|ちゃん|ん坊)|青|黒|辞退|棄権|表明|投票|票|ボタン|多数|少数|過半数|同じ色|選択|押す|押さ|押し/;const neutral=['まだ状況が飲み込めない。','少し落ち着いて考えたい。','どうすればいいんだ……。','周りの様子が気になる。'];for(const key of ['text','flavor'])if(typeof op[key]==='string'&&(forbidden.test(op[key])||(key==='text'&&op.declaredColor)))op[key]=op.source==='cpu'?neutral[(op.who?.participantId||0)%neutral.length]:'';delete op.declaredColor;}
-  function declarationUnavailableReason(){if(!state.room||state.result)return '現在は発言できません。';if(state.room.secret||!state.room.venue.talk)return 'この会場では発言できません。';if(state.room.declarationForbidden)return 'この部屋では色に関する発言・表明は禁止されています。';if(soloDeclaration()&&state.left<=0)return '行動回数が残っていません。';return '';}
+  function declarationUnavailableReason(){if(state.room?.serverRoomId)return 'オンライン発言は準備中です。';if(!state.room||state.result)return '現在は発言できません。';if(state.room.secret||!state.room.venue.talk)return 'この会場では発言できません。';if(state.room.declarationForbidden)return 'この部屋では色に関する発言・表明は禁止されています。';if(soloDeclaration()&&state.left<=0)return '行動回数が残っていません。';return '';}
   function canDeclare(){return !declarationUnavailableReason();}
   function fearLeader(room,who){const active=p=>p!==who&&p.cpu&&p.trait==='恐怖政治'&&p.fearActivated&&!p.fearBlocked&&!p.closedMouth&&!p.fainted&&!p.influenceSuppressed;const leaders=room.people.filter(active);return leaders.includes(who.fearLeader)?who.fearLeader:leaders[0];}
   function fearLeaderChoice(room,leader){const k= [0,1,2,...(room.black?[3]:[])].find(k=>declarationLabel(k)===leader.publicDeclaration);return k??leader.choice;}
@@ -140,11 +140,16 @@
   }
   function shareUrl(){return /^https?:$/.test(location.protocol)?location.href.split('#')[0]:'';}
   function start(){
+    if(humanityBusy)return;
+    if(HUMANITY_SERVER_ENABLED&&mode===1&&!debug){void startServerHumanity();return;}
     const first = !debug && mode===1 && (progress.plays===0 || state.starts===0);
     const globalRoom = mode===1 && !debug;
     state.room = buildRoom(debug?.venue || null,debug,first,mode===1?0:round,mode===-1,globalRoom,null,mode,survivalType,round>1?state.room?.rule:null);
     if(state.room&&[0,3,5,8].includes(mode)&&(state.room.black||state.room.rule.black||state.room.counts.length!==3))throw new Error('Survival must have only red and blue');
     if(!state.room){const blackUnavailable=mode===-1;showTitle();state.modal={kind:'no-match'};$('#overlay').classList.add('show');$('#modal').innerHTML='<h3>入室できる部屋がありません</h3><p>'+ (blackUnavailable?'ブラックモードのオンライン対戦は準備中です。':'この条件で必要な人間の投票データがまだ集まっていません。') +'</p><button id="noMatchClose" class="ghost">閉じる</button>';$('#noMatchClose').onclick=closeModal;return;}
+    initializeRoom();
+  }
+  function initializeRoom(){
     collect('venues',state.room.venue.key);collect('rules',ruleCatalogKey(state.room.rule));
     closeModal(); music.resumeRound(state.room.venue.key);
     state.result=null;state.disruptionNotice='';state.extraOpinions=[];state.room.skillActionBonus=mode!==1&&survivalType!=='online'?skills.discussion:0;state.room.actionLimit+=state.room.skillActionBonus;state.declarations=0;state.playerDeclaration=null;for(const who of state.room.people){who.psychopathRevealed=false;who.traitRevealed=false;who.flavorHeard=0;}
@@ -161,6 +166,7 @@
 
   function overview(room,depth=0){
     const {venue, people, participantCount:n}=room;
+    if(room.serverRoomId)return 'サーバーに接続しています。現在の参加者：'+n+'人。発言・人物表示は準備中です。';
     if(!venue.talk) return 'ほかに人の姿はない。他の参加者の様子は分からない。';
     if(venue.key==='online') return '画面の向こうにも参加者がいるらしい。姿は見えない。';
     const visible=people.slice(0,Math.min(people.length,n<=12?Math.max(1,Math.ceil(n*(depth+1)/4)):Math.ceil((n<=80?8:24)*Math.pow(1.6,depth))));

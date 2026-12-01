@@ -13,6 +13,7 @@ export function pickHumanityRoom(rooms, random=Math.random) {
 }
 export function humanityResult(counts,choice) {
  const [red,blue,abstain=0]=counts;
+ if(red===0&&blue===0)return {alive:choice===2,survivors:abstain,total:abstain};
  return {alive:blue>red||(red>blue&&choice===0)||(red===blue&&choice!==2),
  survivors:blue>red?red+blue+abstain:red>blue?red:red+blue,total:red+blue+abstain};
 }
