@@ -24,7 +24,7 @@
   function serverHumanityRoom(data){
     if(!Number.isSafeInteger(data.roomId)||data.roomId<1||!Number.isSafeInteger(data.participantCount)||data.participantCount<1)throw Error('invalid_room');
     const venue=venues.find(v=>v.key==='void');
-    return {serverRoomId:data.roomId,roomId:'∞-'+String(data.roomId).padStart(3,'0'),key:'server-humanity-'+data.roomId,gameName:'全人類（オンライン）',venue,rule:originalRule,unlimited:true,participantCount:data.participantCount,actionLimit:10,people:[],opinions:[],counts:[0,0,0],unseenCpuCounts:[0,0,0],black:false,blackMode:false,abstainRule:null,monitor:null,hasBabies:false,secret:false,declarationForbidden:false,useTestCpu:false,playType:'online'};
+    return {serverRoomId:data.roomId,roomId:'∞-'+String(data.roomId).padStart(3,'0'),key:'server-humanity-'+data.roomId,gameName:'全人類（オンライン）',venue,rule:originalRule,unlimited:true,participantCount:data.participantCount,humanCount:data.humanCount,cpuCount:data.cpuCount,actionLimit:10,people:[],opinions:[],counts:[0,0,0],unseenCpuCounts:[0,0,0],black:false,blackMode:false,abstainRule:null,monitor:null,hasBabies:false,secret:false,declarationForbidden:false,useTestCpu:false,playType:'online'};
   }
   async function startServerHumanity(){
     if(humanityBusy)return;
@@ -47,8 +47,8 @@
   function applyServerHumanityResult(data){
     if(data.roomId!==state.room.serverRoomId||![0,1,2].includes(data.choice)||!Array.isArray(data.counts)||data.counts.length!==3||!data.counts.every(n=>Number.isSafeInteger(n)&&n>=0)||data.total!==data.counts.reduce((a,b)=>a+b,0)||data.total<1||typeof data.alive!=='boolean'||!Number.isSafeInteger(data.survivors)||data.survivors<0||data.survivors>data.total)throw Error('invalid_result');
     const choice=data.choice;
-    state.room.counts=data.counts.slice();state.room.participantCount=data.participantCount;
-    state.result={choice,counts:data.counts.slice(),total:data.total,alive:data.alive,survivors:data.survivors,remainingActions:0,profile:{...playerProfile},speech:'',reason:'サーバー集計による判定（投票済み '+data.total+'人）。'};
+    state.room.counts=data.counts.slice();state.room.participantCount=data.participantCount;state.room.humanCount=data.humanCount;state.room.cpuCount=data.cpuCount;
+    state.result={choice,counts:data.counts.slice(),total:data.total,alive:data.alive,survivors:data.survivors,remainingActions:0,profile:{...playerProfile},speech:'',humanVoteCount:data.humanVoteCount,cpuCount:data.cpuCount,reason:'サーバー集計による判定（人間 '+data.humanVoteCount+'票／CPU '+data.cpuCount+'票）。'};
     // Recovering an already-submitted vote must not unlock progress repeatedly.
     const key='rb-server-result-'+data.roomId;
     try{if(localStorage.getItem(key))state.result.recorded=true;else{recordResult();localStorage.setItem(key,'1');}}catch{}

@@ -1,3 +1,4 @@
+import { combineVotes,ensureInitialRooms } from './cpu-backfill.mjs';
 import { STAGING_CHECK_HTML, STAGING_CHECK_JS } from './staging-check.mjs';
 import { stagingAuth } from './staging-auth.mjs';
 import { pickHumanityRoom,humanityResult } from './matching.mjs';
@@ -31,11 +32,11 @@ async function membership(db,r,p){
  if(!await db.prepare('SELECT 1 AS ok FROM memberships WHERE room_id=? AND player_id=?').bind(r,p).first())fail(403,'not_member');
 }
 async function result(db,r,p){
- const rows=(await db.prepare('SELECT choice,COUNT(*) AS n FROM votes WHERE room_id=? GROUP BY choice').bind(r).all()).results;
- const counts=[0,0,0];for(const row of rows)counts[row.choice]=row.n;
- const vote=await db.prepare('SELECT choice FROM votes WHERE room_id=? AND player_id=?').bind(r,p).first();
- const participantCount=(await db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE room_id=?').bind(r).first()).n;
- return vote?{roomId:r,participantCount,counts,choice:vote.choice,...humanityResult(counts,vote.choice)}:{roomId:r,participantCount,voteCount:counts.reduce((a,b)=>a+b,0)};
+ // A single SELECT provides a consistent snapshot of human votes and membership.
+ const row=await db.prepare("SELECT (SELECT COUNT(*) FROM votes WHERE room_id=? AND choice=0) AS red,(SELECT COUNT(*) FROM votes WHERE room_id=? AND choice=1) AS blue,(SELECT COUNT(*) FROM votes WHERE room_id=? AND choice=2) AS abstain,(SELECT choice FROM votes WHERE room_id=? AND player_id=?) AS choice,(SELECT COUNT(*) FROM memberships WHERE room_id=?) AS humans").bind(r,r,r,r,p,r).first();
+ const mixed=combineVotes(r,[row.red,row.blue,row.abstain]);
+ const info={roomId:r,participantCount:row.humans+mixed.cpuCount,humanCount:row.humans,cpuCount:mixed.cpuCount,humanVoteCount:mixed.humanVoteCount};
+ return row.choice!==null?{...info,choice:row.choice,counts:mixed.counts,humanCounts:mixed.humanCounts,cpuCounts:mixed.cpuCounts,...humanityResult(mixed.counts,row.choice)}:{...info,voteCount:mixed.humanVoteCount+mixed.cpuCount};
 }
 function profile(b){
  const optional=(v,allowed)=>{if(v==null||v==='')return null;if(!allowed.includes(v))fail(400,'invalid_profile');return v;};
@@ -64,6 +65,7 @@ export async function api(req,env){
  const p=await player(req,db);await rate(db,'request:'+p,90);
  if(path==='/api/humanity/join'&&method==='POST'){
   const b=await body(req),[age,gender,portrait]=profile(b);
+  await ensureInitialRooms(db);
   // Reuse an unvoted membership; a completed participant may not vote twice in the same room.
   const existing=await db.prepare('SELECT room_id FROM memberships WHERE player_id=? AND NOT EXISTS(SELECT 1 FROM votes WHERE votes.room_id=memberships.room_id AND votes.player_id=memberships.player_id) ORDER BY joined_at DESC LIMIT 1').bind(p).first();
   if(existing)return json({roomId:existing.room_id});

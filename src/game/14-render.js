@@ -19,7 +19,8 @@
           <h1 class="title venue-title">${esc(r.venue.name)}</h1>
           <div class="meta venue-meta">
             <span>参加者：${r.unlimited ? '無制限 ∞ / 現在 ' + r.participantCount.toLocaleString() + '人' : r.participantCount.toLocaleString() + '人'}</span>
-            ${mode!==1?`<span>${mode===-1?'ブラックモード':mode===0?'エンドレスモード':({3:'イージー',5:'ノーマル',8:'ハード'})[mode]} ${survivalType?'（'+(survivalType==='online'?'オンライン':'ソロモード')+'）':''} | ${String(round).replace(/[0-9]/g,d=>'０１２３４５６７８９'[Number(d)])}回戦目</span>`:''}
+            ${r.serverRoomId?`<span>人間 ${r.humanCount}人 ／ CPU ${r.cpuCount}人</span>`:''}
+            ${mode!==1?`<span>${mode===-1?'ブラックモード':mode===0?'エンドレスモード':({3:'イージー',5:'ノーマル',8:'ハード'})[mode]} ${survivalType?'（'+(survivalType==='online'?'オンライン':'キャンペーンモード')+'）':''} | ${String(round).replace(/[0-9]/g,d=>'０１２３４５６７８９'[Number(d)])}回戦目</span>`:''}
           </div>
         </div>
 
