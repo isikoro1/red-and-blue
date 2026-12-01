@@ -108,6 +108,7 @@
   async function showOnlineObservation(){
     const room=state.room,panel=onlinePanel('会場の様子・発言');
     onlineText(panel,'p','人間 '+room.humanCount+'人 ／ CPU '+room.cpuCount+'人');
+    if(!state.result){const declare=onlineText(panel,'button','色を表明する（投票しない）');declare.className='ghost online-observe-declare';declare.onclick=()=>{if(!humanityBusy)showOnlineDeclaration();};}
     const list=document.createElement('div');panel.append(list);
     try{
       const data=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId);
@@ -117,10 +118,32 @@
       for(const op of data.cpu)list.append(onlineParticipantCard(op,true));
     }catch{onlineText(list,'p','発言の取得に失敗しました。');}
   }
+  async function postOnlineDeclaration(room,choice,text){
+    if(humanityBusy||state.result||state.room!==room||!room.serverRoomId)throw Error('declaration_unavailable');
+    const issue=speechIssue(text);if(issue)throw Error(issue);
+    humanityBusy=true;
+    try{
+      await humanityRequest('humanity/opinions',{roomId:room.serverRoomId,choice,text});
+      if(state.room===room&&!state.result)state.playerDeclaration={choice,text};
+    }finally{humanityBusy=false;}
+  }
   function showOnlineDeclaration(){
-    const room=state.room,panel=onlinePanel('色を表明する');onlineText(panel,'p','色は即時公開。コメント（任意・50文字以内）は運営の承認後に公開されます。');
-    const input=document.createElement('textarea');input.maxLength=50;input.placeholder='コメント（任意）';panel.append(input);
-    const status=onlineText(panel,'p','');for(const [choice,label] of ['赤','青','棄権'].entries()){const button=onlineText(panel,'button',label+'を表明');button.onclick=async()=>{if(humanityBusy)return;humanityBusy=true;try{await humanityRequest('humanity/opinions',{roomId:room.serverRoomId,choice,text:input.value});if(state.room===room&&state.modal?.kind==='online-panel')showOnlineObservation();}catch{status.textContent='送信できませんでした。入力や通信を確認してください。';}finally{humanityBusy=false;}};}
+    const room=state.room,panel=onlinePanel('色を表明する');
+    onlineText(panel,'p','表明だけでは投票は確定しません。色はすぐ公開され、コメント（任意・50文字以内）は承認後に公開されます。');
+    const input=document.createElement('textarea');input.maxLength=100;input.placeholder='コメント（任意）';input.setAttribute('aria-label','表明コメント');panel.append(input);
+    const status=onlineText(panel,'p','');status.setAttribute('role','status');
+    const actions=document.createElement('div');actions.className='online-declare-actions';panel.append(actions);
+    const buttons=[];
+    input.oninput=()=>{input.value=Array.from(input.value).slice(0,50).join('');status.textContent=speechIssue(input.value);for(const b of buttons)b.disabled=!!status.textContent||humanityBusy;};
+    for(const [choice,label] of ['赤','青','棄権'].entries()){
+      const button=onlineText(actions,'button',label+'を表明');button.className='ghost';buttons.push(button);
+      button.onclick=async()=>{if(humanityBusy||speechIssue(input.value))return;input.disabled=true;buttons.forEach(b=>b.disabled=true);status.textContent='表明を送信中…';
+        try{await postOnlineDeclaration(room,choice,input.value.trim());if(state.room===room&&panel.contains(input)&&state.modal?.kind==='online-panel')showOnlineObservation();}
+        catch{status.textContent='送信できませんでした。入力や通信を確認してください。';}
+        finally{if(panel.contains(input)){input.disabled=false;buttons.forEach(b=>b.disabled=!!speechIssue(input.value));}}
+      };
+    }
+    input.oninput();
   }
   async function resetOnlineTestVotes(){
     if(!ALLOW_TEST_CPU||!HUMANITY_SERVER_ENABLED)return;

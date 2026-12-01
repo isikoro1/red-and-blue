@@ -165,7 +165,7 @@
         <h3>${esc(state.modal.title)}</h3>
         <p>${state.modal.choice===2 ? (state.room.abstainRule==='dead'?'棄権すると死亡します（全員棄権の場合を除く）。本当に棄権しますか？':'本当に押さずに棄権しますか？') : '本当にこのボタンを押しますか？'}</p>
         ${showText ? `<textarea id="speechInput" maxlength="100" placeholder="${serverVote?'あなたの意見（任意・50文字まで）':'表明コメント（任意・50文字まで）'}"></textarea><div class="count" id="speechCount">0 / 50</div><p class="speech-policy">暴言・差別表現・個人情報・連絡先は投稿できません。</p><div id="speechError" class="speech-error" role="status"></div>` : ''}
-        ${serverVote?'<p>コメントは承認後に公開されます。投票色は公開しません。</p>':showText?`<p>表明だけなら投票は確定しません。実際の投票先は別の色でも構いません。</p><p>現在の表明：${state.playerDeclaration?esc(declarationLabel(state.playerDeclaration.choice)):'なし'}</p><button id="voteDeclare" class="observe-btn">${esc(declarationLabel(state.modal.choice))}を表明する（投票しない）</button>`:''}
+        ${serverVote?`<p>表明だけなら投票は確定しません。実際の投票先は別の色でも構いません。</p><p>色はすぐ公開され、コメントは承認後に公開されます。実投票の色は公開しません。</p>${state.playerDeclaration?`<p>今回の表明：${esc(declarationLabel(state.playerDeclaration.choice))}</p>`:''}<button id="voteDeclare" class="ghost online-vote-declare">${esc(declarationLabel(state.modal.choice))}を表明する（投票しない）</button>`:showText?`<p>表明だけなら投票は確定しません。実際の投票先は別の色でも構いません。</p><p>現在の表明：${state.playerDeclaration?esc(declarationLabel(state.playerDeclaration.choice)):'なし'}</p><button id="voteDeclare" class="observe-btn">${esc(declarationLabel(state.modal.choice))}を表明する（投票しない）</button>`:''}
         <div class="modal-actions">
           <button class="ghost" id="cancelVote">キャンセル</button>
           <button class="observe-btn" id="confirmVote">${esc(label)}を確定する</button>
@@ -173,7 +173,18 @@
       $('#cancelVote', modal).onclick = closeModal;
       const input = $('#speechInput', modal); if(input&&!serverVote&&state.playerDeclaration?.choice===state.modal.choice)input.value=state.playerDeclaration.text||''; const count = $('#speechCount', modal);
       if(input && count){ input.oninput = ()=> { input.value=Array.from(input.value).slice(0,50).join(''); count.textContent = `${Array.from(input.value).length} / 50`; const issue=speechIssue(input.value);$('#speechError',modal).textContent=issue;const declare=$('#voteDeclare',modal);if(declare)declare.disabled=!!issue;if(serverVote)$('#confirmVote',modal).disabled=!!issue; }; input.oninput(); }
-      $('#voteDeclare',modal)?.addEventListener('click',()=>declareChoice(state.modal.choice,input.value));
+      $('#voteDeclare',modal)?.addEventListener('click',async()=>{
+        if(!serverVote){declareChoice(state.modal.choice,input.value);return;}
+        if(humanityBusy||!input||speechIssue(input.value))return;
+        const pending=state.modal,room=state.room,choice=pending.choice,text=input.value.trim(),button=$('#voteDeclare',modal),confirm=$('#confirmVote',modal),cancel=$('#cancelVote',modal),status=$('#speechError',modal);
+        const controls=[input,button,confirm,cancel];controls.forEach(el=>el.disabled=true);
+        status.textContent='表明を送信中…';
+        try{
+          await postOnlineDeclaration(room,choice,text);
+          if(state.room===room&&state.modal===pending){showOnlineObservation();}
+        }catch{if(state.room===room&&state.modal===pending)status.textContent='表明できませんでした。もう一度お試しください。';}
+        finally{if(state.room===room&&state.modal===pending){controls.forEach(el=>el.disabled=false);}}
+      });
       $('#confirmVote', modal).onclick = ()=> submitVote(state.modal.choice, input ? Array.from(input.value).slice(0,50).join('') : '');
     }
   }

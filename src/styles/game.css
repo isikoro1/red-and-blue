@@ -349,3 +349,5 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 
 .online-roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.online-roadmap button{white-space:normal;opacity:.65;cursor:not-allowed}.online-roadmap small{display:block;font-size:11px;margin-top:4px;color:#b7c4d3}
 @media(max-width:420px){.online-roadmap{grid-template-columns:1fr}}
+
+.online-vote-declare,.online-observe-declare{display:block;margin:8px 0;width:100%}.online-declare-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.online-declare-actions button{white-space:normal}
