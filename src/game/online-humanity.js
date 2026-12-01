@@ -129,7 +129,20 @@
     }catch{
       if(state.room===room){try{const info=await humanityRequest('humanity/opinions?roomId='+room.serverRoomId+'&attempt='+room.attempt);room.listenRemaining=info.remaining;}catch{}}
       if(panel.contains(list))status.textContent='意見を取得できませんでした。戻って再試行してください。';
-    }finally{humanityBusy=false;if(state.room===room&&!state.result&&!state.modal)render();}
+    }finally{
+      humanityBusy=false;
+      // Update the underlying controls even while the modal remains open.
+      // Backdrop dismissal does not call render(), so never defer this to close.
+      if(state.room===room&&!state.result){
+        const button=$('#observeBtn');
+        if(button){
+          const remaining=button.querySelector('.remaining');
+          if(remaining)remaining.textContent='残り '+room.listenRemaining+' 回';
+          button.disabled=room.listenRemaining<=0;
+        }
+        if(!state.modal)render();
+      }
+    }
   }
   async function postOnlineDeclaration(room,choice,text){
     if(humanityBusy||state.result||state.room!==room||!room.serverRoomId)throw Error('declaration_unavailable');
