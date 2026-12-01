@@ -157,3 +157,6 @@ HTML変更後は全インラインスクリプトのSHA-256を再計算し、CSP
 
 ## ソース分離（refactor/source-split）
 index.html はテンプレート、src/styles/game.css はスタイル、src/bootstrap.js は起動処理、src/game/ は既存順序を維持する15の責務別JavaScript断片。src/media/ と assets/solo-portraits/ にJPEGを配置。scripts/assemble.mjs はビルド時に従来のHTMLと同一の内容を再構成し、scripts/build.mjs が既存の本番・テスト変換とCSP検査を実施する。断片は共有スコープであり、独立モジュールではない。公開成果物は従来と同じ dist/index.html と assets/。
+
+### ゲームデータ層（段階移行）
+`src/data/` はコンテンツ定義を保持し、`src/game/` は処理を保持する。現段階では assemble.mjs が順序付きで連結するため、独立ES Modulesではない。スキル効果計算、ルール判定、実績判定と分散したイベント文の移行は今後の作業とする。

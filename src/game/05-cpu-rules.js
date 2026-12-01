@@ -1,13 +1,3 @@
-  const chaosTrait='狂乱のカリスマ';
-  const cpuTraits={
-    [chaosTrait]:[.1,.5,.8,.9],
-    '怒りっぽい':[.15,.35,1.1,.35], '単純':[.45,.25,.55,.65], '知的':[.65,.9,.45,.15],
-    '論理的':[.5,1.25,.45,.08], '怯え':[.3,1.2,.1,.3], '利己的':[.03,1,.7,.1],
-    '保守的':[.4,1.25,.1,.12], 'サイコパス':[0,.65,1.5,.2],
-    '英雄気質':[1.6,.35,.65,.15], '優しい':[1.8,.5,.1,.1], '読めない':[.3,.25,.8,1.5],
-    '全体主義':[2,.55,.15,.1], '議論好き':[.6,.9,.5,.2], '活発':[.6,.4,.7,.35], '寡黙':[.3,.8,.2,.15], '落ち着いた':[.5,1,.2,.1], '冷静':[.4,1.2,.2,.08], '冷酷':[0,1,.8,.1], '攻撃的':[.1,.4,1.3,.3], '疑心暗鬼':[.1,1.1,.6,.6], '警戒':[.3,1.2,.3,.2], '慎重':[.5,1.4,.1,.1], '虚言癖':[.1,.8,.7,.4], '狡猾':[0,1.3,1.2,.1], '恐怖政治':[0,.8,1.2,.3]
-  };
-  const cpuExpressions={[chaosTrait]:'plain','怒りっぽい':'angry','単純':'plain','知的':'focused','論理的':'focused','怯え':'afraid','利己的':'guarded','保守的':'guarded','サイコパス':'cold','英雄気質':'focused','優しい':'soft','読めない':'plain','全体主義':'focused','議論好き':'focused','活発':'plain','寡黙':'guarded','落ち着いた':'soft','冷静':'focused','冷酷':'cold','攻撃的':'angry','疑心暗鬼':'guarded','警戒':'guarded','慎重':'focused','虚言癖':'plain','狡猾':'guarded','恐怖政治':'angry'};
   function traitWeight(trait,stage=1){if(['虚言癖','狡猾'].includes(trait))return stage>=3?3:0.35;if(trait==='恐怖政治')return stage<4?0:stage>=5?3:0.2;if(trait==='サイコパス')return stage>=5?3:0.2;if(trait===chaosTrait)return stage<3?0:.35*(1+Math.min(9,Math.max(0,stage-1))*.25);return ['攻撃的','疑心暗鬼','警戒','慎重','虚言癖','冷酷','サイコパス','利己的','読めない','論理的','知的','寡黙'].includes(trait)?1+Math.min(9,Math.max(0,stage-1))*.65:1;}
   function cpuAgent(desc,rng=Math.random,stage=1,blackOnly=false){
     if(blackOnly&&['若年','中年'].includes(desc.age)&&desc.gender==='男性'&&rng()<.12)return {...desc,cpu:true,trait:'殺人鬼',expression:'cold',portraitSeed:rng()};
