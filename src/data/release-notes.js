@@ -1,5 +1,6 @@
 // Player-facing release notes only. Never include hidden rules, odds or skill effects.
   const releaseNotes = [
+  {"version":"2.23","changes":["アンケートの再表示間隔を調整しました。"]},
   {"version":"2.22","changes":["ゲーム終了後のアンケート表示を改善しました。"]},
   {"version":"2.21","changes":["ゲーム終了後の任意アンケートを追加しました。設定からも感想・要望を送信できます。"]},
   {
