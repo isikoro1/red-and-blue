@@ -19,6 +19,7 @@ const parts = [
   "src/data/skills.js",
   "src/data/release-notes.js",
   "src/game/online-humanity.js",
+  "src/game/player-review.js",
   "src/game/08-skills-ui.js",
   "src/game/09-opinion-interactions.js",
   "src/game/10-discussion.js",

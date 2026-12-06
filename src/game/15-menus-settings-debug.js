@@ -129,15 +129,7 @@
     if(HUMANITY_SERVER_ENABLED){const b=document.createElement('button');b.textContent='自分のオンライン投票をリセット';b.className='observe-btn';b.onclick=resetOnlineTestVotes;$('#debugBack').before(b);}
     $('#debugEnter').onclick=()=>{const rule=val('dr'),black=false;startDebug({cpu:val('dc')==='yes',venue:val('dv'),mode:Number(val('dm')),black,rule:rule==='random'?null:Number(rule),abstain:opt(val('da')),babies:bool(val('dy')),merciless:bool(val('dmerc')),monitor:opt(val('dt'))});};
   }
-  function showFeedback(){
-    state.modal={kind:'feedback'};$('#modal').className='modal feedback-modal';
-    $('#modal').innerHTML=`<h3>要望・バグ報告</h3><label for="feedbackType">種類</label><select id="feedbackType"><option value="request">要望</option><option value="bug">バグ報告</option></select><label for="feedbackText">内容</label><textarea id="feedbackText" rows="6" placeholder="改善してほしい点、発生した問題や再現手順など"></textarea><div class="count" id="feedbackCount">0 / 1000</div><p class="muted">現在は端末内に保存します。運営への送信は未接続です。</p><div id="feedbackStatus" role="status"></div><div class="modal-actions"><button id="feedbackBack" class="ghost">戻る</button><button id="feedbackSave" class="observe-btn" disabled>保存する</button></div>`;
-    const input=$('#feedbackText'),btn=$('#feedbackSave');
-    input.oninput=()=>{input.value=Array.from(input.value).slice(0,1000).join('');$('#feedbackCount').textContent=Array.from(input.value).length+' / 1000';btn.disabled=!input.value.trim();};
-    $('#feedbackBack').onclick=showSettings;
-    btn.onclick=()=>{const type=$('#feedbackType').value,text=Array.from(input.value.trim()).slice(0,1000).join('');if(!['request','bug'].includes(type)||!text)return;try{let list=JSON.parse(localStorage.getItem('rb-feedback-v1')||'[]');if(!Array.isArray(list))list=[];if(list.length>=100){$('#feedbackStatus').textContent='保存上限（100件）に達しました。';return;}list.push({type,text,version:'0.38',createdAt:new Date().toISOString()});localStorage.setItem('rb-feedback-v1',JSON.stringify(list));$('#feedbackStatus').textContent='端末内に保存しました。';input.value='';input.oninput();}catch{$('#feedbackStatus').textContent='保存できませんでした。';}};
-    input.focus();
-  }
+  function showFeedback(){showPlayerReview(false);}
   function showProposal(){
     if(!unlocked(progress)[2])return;
     state.modal={kind:'proposal'};$('#modal').className='modal feedback-modal';

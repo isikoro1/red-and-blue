@@ -1,3 +1,5 @@
+import { createFeedbackRepository } from '../repositories/feedback-repository.mjs';
+import { createFeedbackService } from '../services/feedback-service.mjs';
 import { selectOpinions } from '../domain/opinion-selection.mjs';
 import {cpuOpinions} from '../cpu-opinions.mjs';
 import { combineVotes,ensureInitialRooms } from '../cpu-backfill.mjs';
@@ -66,6 +68,13 @@ export async function api(req,env){
  }
  if(path.startsWith('/api/debug/')&&env.STAGING_AUTH_REQUIRED!=='true')fail(404,'not_found');
  const p=await player(req,db);await rate(db,'request:'+p,90);
+ if(path==='/api/feedback'&&method==='POST'){
+  const input=await body(req);
+  await rate(db,'feedback:'+p,5,3600);
+  const service=createFeedbackService(createFeedbackRepository(db));
+  if(!await service.submit(input,now()))fail(400,'invalid_feedback');
+  return json({ok:true},201);
+ }
  if(path==='/api/humanity/join'&&method==='POST'){
   const b=await body(req),[age,gender,portrait]=profile(b);
   await ensureInitialRooms(db);
