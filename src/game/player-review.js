@@ -1,16 +1,19 @@
   // Review is optional, after a completed run, or explicitly from settings.
-  function maybeRequestReview(){
-    if(debug||!HUMANITY_SERVER_ENABLED||!state.result||!completed()||state.result.reviewOffered||!state.result.detailsShown)return;
-    state.result.reviewOffered=true;
+  function completedReviewContext(){
+    if(debug||!HUMANITY_SERVER_ENABLED||!state.result||!completed()||!state.result.detailsShown)return null;
+    return {mode:mode===1?'humanity':'campaign',difficulty:mode===1?null:mode,outcome:state.result.surrendered?'withdrawn':!state.result.alive?'lost':mode===1?'survived':'cleared'};
+  }
+  function maybeRequestReview(context){
+    if(!context||!$('#begin')||$('#playerReviewLayer'))return;
     let last=0;try{last=Number(localStorage.getItem('rb-review-offered-at'))||0;}catch{}
     if(Date.now()-last<7*86400000)return;
     try{localStorage.setItem('rb-review-offered-at',String(Date.now()));}catch{}
-    showPlayerReview(true);
+    showPlayerReview(context);
   }
-  function showPlayerReview(afterGame=false){
+  function showPlayerReview(context=null){
     if($('#playerReviewLayer'))return;
     const parent=$('#modal'),frame=$('#frame'),oldParent=parent.inert,oldFrame=frame.inert,opener=document.activeElement;
-    const context=afterGame?{mode:mode===1?'humanity':'campaign',difficulty:mode===1?null:mode,outcome:state.result.surrendered?'withdrawn':!state.result.alive?'lost':mode===1?'survived':'cleared'}:{mode:'general',difficulty:null,outcome:'general'};
+    context=context||{mode:'general',difficulty:null,outcome:'general'};
     const layer=document.createElement('dialog');layer.id='playerReviewLayer';layer.className='player-review-dialog';layer.setAttribute('aria-labelledby','reviewHeading');
     layer.innerHTML='<h3 id="reviewHeading">プレイしてみて、いかがでしたか？</h3><p>今後の改善のため、感想をお聞かせください。回答は任意・非公開です。</p><fieldset class="review-rating"><legend>5段階評価（任意）</legend>'+[1,2,3,4,5].map(n=>'<label><input type="radio" name="reviewRating" value="'+n+'"><span aria-hidden="true">★</span><span class="review-sr">'+n+' / 5</span></label>').join('')+'</fieldset><p class="review-scale">不満だった ／ とても面白かった</p><label for="reviewCategory">ご意見の種類</label><select id="reviewCategory"><option value="general">感想・その他</option><option value="request">改善要望</option><option value="balance">ゲームバランス</option><option value="ui">操作性・画面</option><option value="bug">不具合</option></select><label for="reviewComment">自由記入（任意）</label><textarea id="reviewComment" rows="4" placeholder="良かった点、気になった点、追加してほしい機能など"></textarea><p id="reviewCount" class="muted">0 / 1000</p><p class="muted">個人情報・連絡先は記入しないでください。</p><p id="reviewStatus" role="status"></p><div class="modal-actions"><button id="reviewSkip" class="ghost">スキップ</button><button id="reviewSubmit" class="observe-btn" disabled>送信する</button></div>';
     document.body.append(layer);parent.inert=true;frame.inert=true;layer.showModal();

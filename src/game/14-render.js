@@ -83,7 +83,7 @@
       $('#overlay').classList.add('show');
       $('#modal').className='modal outcome '+(state.result.alive?'win':'lose');
       $('#modal').innerHTML=resultBlock;
-      if($('#againBtn'))$('#againBtn').onclick=()=>{if(completed()){if(debug)startDebug(debug);else showProfileStart(mode,survivalType||'offline',null,()=>render());}else{advanceSurvival();}}; if($('#backTitle'))$('#backTitle').onclick=showTitle;
+      if($('#againBtn'))$('#againBtn').onclick=()=>{if(completed()){if(debug)startDebug(debug);else showProfileStart(mode,survivalType||'offline',null,()=>render());}else{advanceSurvival();}}; if($('#backTitle'))$('#backTitle').onclick=()=>showTitle(completedReviewContext());
       if($('#tweetResult'))$('#tweetResult').onclick=()=>{const u=new URL('https://twitter.com/intent/tweet');u.searchParams.set('text',shareText());if(shareUrl())u.searchParams.set('url',shareUrl());window.open(u.href,'_blank','noopener,noreferrer');};
       if($('#resultMonitor'))$('#resultMonitor').onclick=showResultMonitor;
       $('#modal').querySelectorAll('[data-casualty-index]').forEach(b=>b.onclick=()=>showCasualtyData(Number(b.dataset.casualtyIndex)));
@@ -96,7 +96,7 @@
       (state.result.detailsShown?resultModal:$('#resultNext'))?.focus({preventScroll:true});
       resultModal.scrollTop=0;
       if(!state.result.audioPlayed){state.result.audioPlayed=true;music.result(state.result.alive);if(!state.result.alive)music.resumeRound('eliminated');}
-      if(state.result.detailsShown&&state.result.unlocks?.length&&!state.result.unlockShown){state.result.unlockShown=true;showUnlock(state.result.unlocks);}else if(!$('#unlockContinue'))maybeRequestReview();
+      if(state.result.detailsShown&&state.result.unlocks?.length&&!state.result.unlockShown){state.result.unlockShown=true;showUnlock(state.result.unlocks);}
     } else renderModal();
   }
 
@@ -106,7 +106,7 @@
     const layer=document.createElement('div');layer.className='unlock-layer';layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');layer.setAttribute('aria-labelledby','unlockHeading');
     layer.innerHTML=`<section class="unlock-card"><div aria-hidden="true">${Array.from({length:36},(_,i)=>`<i class="unlock-particle" style="--a:${i*10}deg;--d:${140+i%6*30}px;--delay:${i%5*.045}s"></i>`).join('')}</div><div class="unlock-kicker">ACHIEVEMENT UNLOCKED</div><h2 id="unlockHeading">実績解除！</h2>${ids.map(i=>`<div class="unlock-item">${names[i]}</div>${i===2?'<p>ハイスコア登録・オリジナルルール提案も解禁！</p>':''}`).join('')}<p>新たな挑戦が解禁されました。</p><button id="unlockContinue">続ける</button></section>`;
     document.body.append(layer);const btn=$('#unlockContinue',layer);btn.focus();music.fanfare();
-    btn.onclick=()=>{layer.remove();modal.inert=false;frame.inert=false;(state.result.detailsShown?modal:$('#resultNext'))?.focus({preventScroll:true});modal.scrollTop=0;maybeRequestReview();};
+    btn.onclick=()=>{layer.remove();modal.inert=false;frame.inert=false;(state.result.detailsShown?modal:$('#resultNext'))?.focus({preventScroll:true});modal.scrollTop=0;};
     layer.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();btn.focus();}});
   }
 

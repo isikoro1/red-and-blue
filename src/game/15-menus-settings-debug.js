@@ -1,5 +1,5 @@
   function bindVolume(){const el=$('#bgmVolume');if(el)el.oninput=()=>{music.setVolume(el.value);$('#bgmValue').textContent=music.volume+'%';};}
-  function showTitle(){
+  function showTitle(reviewContext=null){
     debug=null;state.result=null;closeModal();$('#frame').classList.remove('experimental-frame'); if(state.starts>0) music.resumeRound('title');
     $('#app').style.setProperty('--bg-image',"url('@@RB_IMAGE:src/media/002.jpg@@')");
     $('#frame').innerHTML=`<main class="title-screen"><button class="ghost settings-btn" id="settingsBtn" aria-label="設定">⚙ 設定</button><div class="title-kicker">SURVIVAL EXPERIMENT · 動作検証版</div><h1><span>赤</span>と<b>青</b></h1><p>あなたは、生き残れるか。</p><button id="begin" class="begin-btn">デスゲーム開始</button><div class="mode-menu"><button id="releaseNotesOpen">更新情報 <span id="releaseNotesNew" class="release-new" hidden>NEW</span></button>${collectionAvailable()?'<button id="collectionOpen">実績一覧</button>':''}${unlocked(progress)[2]?`<button id="scores">ハイスコア（端末内） BEST ${yen(progress.best)}</button>`:''}</div></main>`;
@@ -12,6 +12,7 @@
     if($('#inlineOpinion'))bindReactions($('#inlineOpinion'));
     bindVolume();
     bindSettings();
+    if(reviewContext?.mode)maybeRequestReview(reviewContext);
   }
   function showReleaseNotes(){
     state.modal={kind:'release-notes'};
@@ -129,7 +130,7 @@
     if(HUMANITY_SERVER_ENABLED){const b=document.createElement('button');b.textContent='自分のオンライン投票をリセット';b.className='observe-btn';b.onclick=resetOnlineTestVotes;$('#debugBack').before(b);}
     $('#debugEnter').onclick=()=>{const rule=val('dr'),black=false;startDebug({cpu:val('dc')==='yes',venue:val('dv'),mode:Number(val('dm')),black,rule:rule==='random'?null:Number(rule),abstain:opt(val('da')),babies:bool(val('dy')),merciless:bool(val('dmerc')),monitor:opt(val('dt'))});};
   }
-  function showFeedback(){showPlayerReview(false);}
+  function showFeedback(){showPlayerReview();}
   function showProposal(){
     if(!unlocked(progress)[2])return;
     state.modal={kind:'proposal'};$('#modal').className='modal feedback-modal';
