@@ -3,23 +3,25 @@
     if(debug||!HUMANITY_SERVER_ENABLED||!state.result||!completed()||!state.result.detailsShown)return null;
     return {mode:mode===1?'humanity':'campaign',difficulty:mode===1?null:mode,outcome:state.result.surrendered?'withdrawn':!state.result.alive?'lost':mode===1?'survived':'cleared'};
   }
-  function maybeRequestReview(context){
-    if(!context||!$('#begin')||$('#playerReviewLayer'))return;
-    let last=0;try{last=Number(localStorage.getItem('rb-review-offered-at'))||0;}catch{}
-    if(Date.now()-last<7*86400000)return;
-    try{localStorage.setItem('rb-review-offered-at',String(Date.now()));}catch{}
-    showPlayerReview(context);
+  function maybeRequestReview(context,continuation=()=>{}){
+    if(!context||$('#playerReviewLayer')){continuation();return false;}
+    let last=0;try{last=Number(localStorage.getItem('rb-review-offered-at-v2'))||0;}catch{}
+    if(Date.now()-last<7*86400000){continuation();return false;}
+    if(!showPlayerReview(context,continuation)){continuation();return false;}
+    try{localStorage.setItem('rb-review-offered-at-v2',String(Date.now()));}catch{}
+    return true;
   }
-  function showPlayerReview(context=null){
-    if($('#playerReviewLayer'))return;
+  function showPlayerReview(context=null,continuation=()=>{}){
+    if($('#playerReviewLayer'))return false;
     const parent=$('#modal'),frame=$('#frame'),oldParent=parent.inert,oldFrame=frame.inert,opener=document.activeElement;
     context=context||{mode:'general',difficulty:null,outcome:'general'};
     const layer=document.createElement('dialog');layer.id='playerReviewLayer';layer.className='player-review-dialog';layer.setAttribute('aria-labelledby','reviewHeading');
     layer.innerHTML='<h3 id="reviewHeading">プレイしてみて、いかがでしたか？</h3><p>今後の改善のため、感想をお聞かせください。回答は任意・非公開です。</p><fieldset class="review-rating"><legend>5段階評価（任意）</legend>'+[1,2,3,4,5].map(n=>'<label><input type="radio" name="reviewRating" value="'+n+'"><span aria-hidden="true">★</span><span class="review-sr">'+n+' / 5</span></label>').join('')+'</fieldset><p class="review-scale">不満だった ／ とても面白かった</p><label for="reviewCategory">ご意見の種類</label><select id="reviewCategory"><option value="general">感想・その他</option><option value="request">改善要望</option><option value="balance">ゲームバランス</option><option value="ui">操作性・画面</option><option value="bug">不具合</option></select><label for="reviewComment">自由記入（任意）</label><textarea id="reviewComment" rows="4" placeholder="良かった点、気になった点、追加してほしい機能など"></textarea><p id="reviewCount" class="muted">0 / 1000</p><p class="muted">個人情報・連絡先は記入しないでください。</p><p id="reviewStatus" role="status"></p><div class="modal-actions"><button id="reviewSkip" class="ghost">スキップ</button><button id="reviewSubmit" class="observe-btn" disabled>送信する</button></div>';
-    document.body.append(layer);parent.inert=true;frame.inert=true;layer.showModal();
+    document.body.append(layer);parent.inert=true;frame.inert=true;
+    try{layer.showModal();}catch{layer.remove();parent.inert=oldParent;frame.inert=oldFrame;return false;}
     const input=$('#reviewComment',layer),submit=$('#reviewSubmit',layer),status=$('#reviewStatus',layer),skip=$('#reviewSkip',layer);
-    const id=crypto.randomUUID();let busy=false;
-    const close=()=>{if(busy)return;layer.close();layer.remove();parent.inert=oldParent;frame.inert=oldFrame;opener?.focus();};
+    const id=crypto.randomUUID();let busy=false,closed=false;
+    const close=()=>{if(busy||closed)return;closed=true;layer.close();layer.remove();parent.inert=oldParent;frame.inert=oldFrame;opener?.focus();continuation();};
     const rating=()=>Number(layer.querySelector('input[name="reviewRating"]:checked')?.value)||null;
     const update=()=>{input.value=Array.from(input.value).slice(0,1000).join('');$('#reviewCount',layer).textContent=Array.from(input.value).length+' / 1000';submit.disabled=busy||(!rating()&&!input.value.trim());layer.querySelectorAll('.review-rating label').forEach((label,i)=>label.classList.toggle('selected',i<(rating()||0)));};
     layer.addEventListener('change',update);input.addEventListener('input',update);skip.onclick=close;layer.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -29,4 +31,5 @@
       status.textContent='ご協力ありがとうございます。';busy=false;skip.disabled=false;skip.textContent='閉じる';submit.disabled=true;submit.onclick=null;
     }catch{status.textContent='送信できませんでした。もう一度お試しいただくか、スキップしてください。';busy=false;skip.disabled=false;controls.forEach(x=>x.disabled=false);update();}};
     skip.focus();
+    return true;
   }

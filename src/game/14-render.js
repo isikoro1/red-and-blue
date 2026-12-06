@@ -76,14 +76,14 @@
     const ob = $('#observeBtn'); if(ob) ob.addEventListener('click', ()=>r.serverRoomId?showOnlineObservation():observe('venue'));
     $('#discussionBtn')?.addEventListener('click',()=>{if(state.result)return;if(r.serverRoomId){showOnlineObservation();return;}if(mode!==1&&state.left===0){if(canAbstain(r))openVoteModal(2);}else if(!r.venue.talk||r.secret){spendAction();render();}else observe('discussion');});
 
-    const again = $('#againBtn'); if(again) again.addEventListener('click', start);
+    const again = $('#againBtn'); if(again&&!state.result) again.addEventListener('click', start);
     if(state.result){
       f.querySelectorAll('button').forEach(b=>b.disabled=true);
       state.modal={kind:'result'};
       $('#overlay').classList.add('show');
       $('#modal').className='modal outcome '+(state.result.alive?'win':'lose');
       $('#modal').innerHTML=resultBlock;
-      if($('#againBtn'))$('#againBtn').onclick=()=>{if(completed()){if(debug)startDebug(debug);else showProfileStart(mode,survivalType||'offline',null,()=>render());}else{advanceSurvival();}}; if($('#backTitle'))$('#backTitle').onclick=()=>showTitle(completedReviewContext());
+      if($('#againBtn'))$('#againBtn').onclick=()=>{if(completed()){if(debug)startDebug(debug);else {const nextMode=mode,nextType=survivalType||'offline';maybeRequestReview(completedReviewContext(),()=>showProfileStart(nextMode,nextType,null,()=>render()));}}else{advanceSurvival();}}; if($('#backTitle'))$('#backTitle').onclick=()=>showTitle(completedReviewContext());
       if($('#tweetResult'))$('#tweetResult').onclick=()=>{const u=new URL('https://twitter.com/intent/tweet');u.searchParams.set('text',shareText());if(shareUrl())u.searchParams.set('url',shareUrl());window.open(u.href,'_blank','noopener,noreferrer');};
       if($('#resultMonitor'))$('#resultMonitor').onclick=showResultMonitor;
       $('#modal').querySelectorAll('[data-casualty-index]').forEach(b=>b.onclick=()=>showCasualtyData(Number(b.dataset.casualtyIndex)));
