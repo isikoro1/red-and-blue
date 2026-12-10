@@ -48,6 +48,14 @@ for(const s of scripts) new Script(s);
 const hashes=scripts.map(s=>"'sha256-"+createHash('sha256').update(s.replace(/\r\n?/g,'\n')).digest('base64')+"'");
 html=html.replace(/script-src 'sha256-[^']+' 'sha256-[^']+';/,()=> 'script-src '+hashes.join(' ')+';');
 if(!hashes.every(h=>html.includes(h)))throw new Error('CSP update failed');
+
+ // Web Analytics is enabled only for the production build.
+ if (!test) {
+   replaceOnce('script-src '+hashes.join(' ')+';', 'script-src '+hashes.join(' ')+' https://static.cloudflareinsights.com/beacon.min.js;');
+   replaceOnce("connect-src 'self';", "connect-src 'self' https://cloudflareinsights.com;");
+   replaceOnce('</body>', "<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"f29c1f19e1754ce2b0a2ef38978a438d\"}'></script><!-- End Cloudflare Web Analytics -->\n</body>");
+ }
+
 rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
 writeFileSync(out+'/index.html',html);cpSync('assets',out+'/assets',{recursive:true});
 console.log('Built '+out+'; debug '+(test?'enabled':'disabled')+'; inline JavaScript syntax and CSP hashes checked.');
